@@ -1,0 +1,578 @@
+#include <GoldSrcExt/download_ext.h>
+#include <GoldSrcExt/hook_chain_host.h>
+
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+#define CHECK(condition)                                         \
+    do                                                           \
+    {                                                            \
+        if (!(condition))                                        \
+        {                                                        \
+            std::cerr << "FAILED line " << __LINE__ << ": "      \
+                      << #condition << "\n";                     \
+            return 1;                                            \
+        }                                                        \
+    } while (0)
+
+namespace
+{
+
+using goldsrcext::CHookChainHost;
+using goldsrcext::CommandSource;
+using goldsrcext::GoldSrcOpaqueClient;
+using goldsrcext::HookHandle;
+using goldsrcext::IGoldSrcDownloadExt;
+using goldsrcext::IHookChain;
+using goldsrcext::kAltitudeHigh;
+using goldsrcext::kAltitudeHighest;
+using goldsrcext::kAltitudeLow;
+using goldsrcext::kAltitudeLowest;
+using goldsrcext::kAltitudeNormal;
+using goldsrcext::kInvalidHookHandle;
+
+int g_voidOriginalCalls = 0;
+
+void VoidOriginal()
+{
+    ++g_voidOriginalCalls;
+}
+
+int AddOriginal(int a, int b)
+{
+    return a + b;
+}
+
+struct TraceContext
+{
+    std::vector<std::string>* log  = nullptr;
+    const char*               name = nullptr;
+};
+
+void TraceVoidCallback(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<TraceContext*>(userData);
+    ctx->log->push_back(std::string(ctx->name) + ":pre");
+    chain->CallNext();
+    ctx->log->push_back(std::string(ctx->name) + ":post");
+}
+
+void SuppressVoidCallback(IHookChain<void>* /*chain*/, void* userData) noexcept
+{
+    auto* ctx = static_cast<TraceContext*>(userData);
+    ctx->log->push_back(std::string(ctx->name) + ":suppress");
+}
+
+int MultiplyResultCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+{
+    const int factor = *static_cast<const int*>(userData);
+    return chain->CallNext(a + 1, b) * factor;
+}
+
+int CallOriginalTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+{
+    auto* log = static_cast<std::vector<std::string>*>(userData);
+    log->push_back("call_original_twice");
+    const int first  = chain->CallOriginal(a, b);
+    const int second = chain->CallOriginal(a * 10, b * 10);
+    return first + second;
+}
+
+int CallNextTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+{
+    auto* log = static_cast<std::vector<std::string>*>(userData);
+    log->push_back("call_next_twice");
+    return chain->CallNext(a, b) + chain->CallNext(a + 1, b + 1);
+}
+
+int RecordAndForwardIntCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+{
+    auto* log = static_cast<std::vector<std::string>*>(userData);
+    log->push_back("inner");
+    return chain->CallNext(a, b);
+}
+
+struct MutationContext
+{
+    CHookChainHost<void>*     host          = nullptr;
+    std::vector<std::string>* log           = nullptr;
+    HookHandle                selfHandle    = kInvalidHookHandle;
+    HookHandle                targetHandle  = kInvalidHookHandle;
+    HookHandle                addedHandle   = kInvalidHookHandle;
+    bool                      removeAdded   = false;
+    bool                      triggerNested = false;
+    int                       nestedBudget  = 0;
+};
+
+void DeferredCallback(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* log = static_cast<std::vector<std::string>*>(userData);
+    log->push_back("deferred");
+    chain->CallNext();
+}
+
+void UnregisterSelfAndForward(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<MutationContext*>(userData);
+    ctx->log->push_back("self_unreg");
+    ctx->host->Unregister(ctx->selfHandle);
+    chain->CallNext();
+}
+
+void UnregisterTargetAndForward(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<MutationContext*>(userData);
+    ctx->log->push_back("unreg_target");
+    ctx->host->Unregister(ctx->targetHandle);
+    chain->CallNext();
+}
+
+void RegisterDuringDispatch(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<MutationContext*>(userData);
+    ctx->log->push_back("reg_during");
+    ctx->addedHandle = ctx->host->Register(&DeferredCallback, ctx->log, kAltitudeHighest);
+    if (ctx->removeAdded)
+        ctx->host->Unregister(ctx->addedHandle);
+    chain->CallNext();
+}
+
+void NestedReentrantCallback(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<MutationContext*>(userData);
+    ctx->log->push_back("reentrant_enter");
+    if (ctx->nestedBudget > 0)
+    {
+        --ctx->nestedBudget;
+        ctx->host->Invoke();
+    }
+    chain->CallNext();
+    ctx->log->push_back("reentrant_exit");
+}
+
+void ClearDuringDispatch(IHookChain<void>* chain, void* userData) noexcept
+{
+    auto* ctx = static_cast<MutationContext*>(userData);
+    ctx->log->push_back("clear");
+    ctx->host->Clear();
+    chain->CallNext();
+}
+
+class CMockDownloadExt final : public IGoldSrcDownloadExt
+{
+public:
+    explicit CMockDownloadExt(CHookChainHost<void>::OriginalFn original) noexcept :
+        m_host(original)
+    {
+    }
+
+    HookHandle RegisterBeginFileDownloadHook(
+        goldsrcext::HookCallbackFn<void> callback,
+        void*                            userData,
+        std::int32_t                     altitude) noexcept override
+    {
+        return m_host.Register(callback, userData, altitude);
+    }
+
+    bool UnregisterBeginFileDownloadHook(HookHandle handle) noexcept override
+    {
+        return m_host.Unregister(handle);
+    }
+
+    CommandSource GetCommandSource() const noexcept override
+    {
+        return m_source;
+    }
+
+    GoldSrcOpaqueClient* GetHostClient() const noexcept override
+    {
+        return m_client;
+    }
+
+    edict_s* GetServerPlayerEdict() const noexcept override
+    {
+        return m_player;
+    }
+
+    void DropClient(GoldSrcOpaqueClient* client, bool crash, const char* reason) noexcept override
+    {
+        m_lastDroppedClient = client;
+        m_lastDropCrash     = crash;
+        m_lastDropReason    = reason ? reason : "";
+        ++m_dropCount;
+    }
+
+    void Trigger() noexcept
+    {
+        m_host.Invoke();
+    }
+
+    CommandSource        m_source            = CommandSource::kClient;
+    GoldSrcOpaqueClient* m_client            = nullptr;
+    edict_s*             m_player            = nullptr;
+    GoldSrcOpaqueClient* m_lastDroppedClient = nullptr;
+    bool                 m_lastDropCrash     = false;
+    std::string          m_lastDropReason;
+    int                  m_dropCount = 0;
+
+private:
+    CHookChainHost<void> m_host;
+};
+
+int TestEmptyAndNullOriginal()
+{
+    g_voidOriginalCalls = 0;
+    CHookChainHost<void> voidHost(&VoidOriginal);
+    CHECK(voidHost.Empty());
+    CHECK(voidHost.ActiveCount() == 0);
+    voidHost.Invoke();
+    CHECK(g_voidOriginalCalls == 1);
+
+    CHookChainHost<void> nullVoidHost;
+    nullVoidHost.Invoke();
+    CHECK(g_voidOriginalCalls == 1);
+
+    CHookChainHost<int, int, int> intHost(&AddOriginal);
+    CHECK(intHost.Invoke(3, 4) == 7);
+
+    CHookChainHost<int, int, int> nullIntHost;
+    CHECK(nullIntHost.Invoke(3, 4) == 0);
+
+    CHECK(voidHost.Register(nullptr, nullptr) == kInvalidHookHandle);
+    CHECK(!voidHost.Unregister(kInvalidHookHandle));
+    CHECK(!voidHost.Unregister(99999));
+
+    return 0;
+}
+
+int TestAltitudeAndFifoOrder()
+{
+    g_voidOriginalCalls = 0;
+    CHookChainHost<void>     host(&VoidOriginal);
+    std::vector<std::string> log;
+
+    TraceContext cLow{&log, "low"};
+    TraceContext cNorm1{&log, "norm1"};
+    TraceContext cNorm2{&log, "norm2"};
+    TraceContext cHigh{&log, "high"};
+    TraceContext cCustom{&log, "custom250"};
+    TraceContext cHighest{&log, "highest"};
+    TraceContext cLowest{&log, "lowest"};
+
+    const HookHandle hNorm1   = host.Register(&TraceVoidCallback, &cNorm1, kAltitudeNormal);
+    const HookHandle hLow     = host.Register(&TraceVoidCallback, &cLow, kAltitudeLow);
+    const HookHandle hHigh    = host.Register(&TraceVoidCallback, &cHigh, kAltitudeHigh);
+    const HookHandle hNorm2   = host.Register(&TraceVoidCallback, &cNorm2, kAltitudeNormal);
+    const HookHandle hCustom  = host.Register(&TraceVoidCallback, &cCustom, 250);
+    const HookHandle hLowest  = host.Register(&TraceVoidCallback, &cLowest, kAltitudeLowest);
+    const HookHandle hHighest = host.Register(&TraceVoidCallback, &cHighest, kAltitudeHighest);
+
+    CHECK(host.ActiveCount() == 7);
+    host.Invoke();
+    CHECK(g_voidOriginalCalls == 1);
+
+    const std::vector<std::string> expected = {
+        "highest:pre",
+        "high:pre",
+        "custom250:pre",
+        "norm1:pre",
+        "norm2:pre",
+        "low:pre",
+        "lowest:pre",
+        "lowest:post",
+        "low:post",
+        "norm2:post",
+        "norm1:post",
+        "custom250:post",
+        "high:post",
+        "highest:post",
+    };
+    CHECK(log == expected);
+
+    CHECK(host.Unregister(hNorm1));
+    CHECK(!host.Unregister(hNorm1));
+    CHECK(host.Unregister(hLow));
+    CHECK(host.Unregister(hHigh));
+    CHECK(host.Unregister(hNorm2));
+    CHECK(host.Unregister(hCustom));
+    CHECK(host.Unregister(hLowest));
+    CHECK(host.Unregister(hHighest));
+    CHECK(host.Empty());
+
+    return 0;
+}
+
+int TestSuppressionAndReturnValueTransformation()
+{
+    g_voidOriginalCalls = 0;
+    CHookChainHost<void>     voidHost(&VoidOriginal);
+    std::vector<std::string> log;
+
+    TraceContext cHigh{&log, "high"};
+    TraceContext cStop{&log, "stop"};
+    TraceContext cLow{&log, "low"};
+
+    voidHost.Register(&TraceVoidCallback, &cHigh, kAltitudeHigh);
+    voidHost.Register(&SuppressVoidCallback, &cStop, kAltitudeNormal);
+    voidHost.Register(&TraceVoidCallback, &cLow, kAltitudeLow);
+
+    voidHost.Invoke();
+    CHECK(g_voidOriginalCalls == 0);
+    const std::vector<std::string> expectedVoid = {"high:pre", "stop:suppress", "high:post"};
+    CHECK(log == expectedVoid);
+
+    // Return value & argument transformation
+    CHookChainHost<int, int, int> intHost(&AddOriginal);
+    int                           f1 = 2;
+    int                           f2 = 3;
+    intHost.Register(&MultiplyResultCallback, &f1, kAltitudeHigh);
+    intHost.Register(&MultiplyResultCallback, &f2, kAltitudeNormal);
+    // Input (3, 4) -> high passes (4, 4) -> normal passes (5, 4) -> original 9 -> normal 27 -> high 54
+    CHECK(intHost.Invoke(3, 4) == 54);
+
+    return 0;
+}
+
+int TestCallOriginalAndRepeatedCallNext()
+{
+    // CallOriginal bypasses lower-priority hooks and can be invoked multiple times
+    CHookChainHost<int, int, int> host(&AddOriginal);
+    std::vector<std::string>      log;
+
+    host.Register(&CallOriginalTwiceCallback, &log, kAltitudeHigh);
+    host.Register(&RecordAndForwardIntCallback, &log, kAltitudeLow);
+
+    const int result = host.Invoke(2, 3);
+    // (2 + 3) + (20 + 30) = 55; "inner" must NOT be called.
+    CHECK(result == 55);
+    CHECK(log.size() == 1 && log[0] == "call_original_twice");
+
+    // Calling CallNext twice from the same callback must invoke the next hook both times
+    host.Clear();
+    log.clear();
+    host.Register(&CallNextTwiceCallback, &log, kAltitudeHigh);
+    host.Register(&RecordAndForwardIntCallback, &log, kAltitudeNormal);
+
+    const int repeated = host.Invoke(2, 3);
+    // (2 + 3) + (3 + 4) = 12; "inner" must be called twice.
+    CHECK(repeated == 12);
+    const std::vector<std::string> expectedRepeated = {"call_next_twice", "inner", "inner"};
+    CHECK(log == expectedRepeated);
+
+    return 0;
+}
+
+int TestReentrancyAndSelfModification()
+{
+    // 1. Unregister self during dispatch and forward
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&VoidOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+        TraceContext             tail{&log, "tail"};
+
+        mut.selfHandle = host.Register(&UnregisterSelfAndForward, &mut, kAltitudeHigh);
+        host.Register(&TraceVoidCallback, &tail, kAltitudeLow);
+
+        host.Invoke();
+        CHECK(g_voidOriginalCalls == 1);
+        const std::vector<std::string> expectedFirst = {"self_unreg", "tail:pre", "tail:post"};
+        CHECK(log == expectedFirst);
+        CHECK(host.ActiveCount() == 1);
+
+        log.clear();
+        host.Invoke();
+        CHECK(g_voidOriginalCalls == 2);
+        const std::vector<std::string> expectedSecond = {"tail:pre", "tail:post"};
+        CHECK(log == expectedSecond);
+    }
+
+    // 2. Unregister a lower-priority hook before CallNext -> skipped immediately
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&VoidOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+        TraceContext             victim{&log, "victim"};
+        TraceContext             survivor{&log, "survivor"};
+
+        host.Register(&UnregisterTargetAndForward, &mut, kAltitudeHigh);
+        mut.targetHandle = host.Register(&TraceVoidCallback, &victim, kAltitudeNormal);
+        host.Register(&TraceVoidCallback, &survivor, kAltitudeLow);
+
+        host.Invoke();
+        CHECK(g_voidOriginalCalls == 1);
+        const std::vector<std::string> expected = {"unreg_target", "survivor:pre", "survivor:post"};
+        CHECK(log == expected);
+        CHECK(host.ActiveCount() == 2);
+    }
+
+    // 3. Register during dispatch -> deferred until outermost dispatch finishes
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&VoidOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+
+        host.Register(&RegisterDuringDispatch, &mut, kAltitudeNormal);
+        host.Invoke();
+        CHECK(mut.addedHandle != kInvalidHookHandle);
+        CHECK(log == std::vector<std::string>{"reg_during"});
+        CHECK(host.ActiveCount() == 2);
+
+        // Next dispatch runs the newly added highest-altitude hook first
+        log.clear();
+        host.Invoke();
+        CHECK(log.size() == 2 && log[0] == "deferred" && log[1] == "reg_during");
+    }
+
+    // 4. Register AND unregister the pending hook within the same dispatch
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&VoidOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+        mut.removeAdded = true;
+
+        host.Register(&RegisterDuringDispatch, &mut, kAltitudeNormal);
+        host.Invoke();
+        CHECK(host.ActiveCount() == 1);
+
+        log.clear();
+        host.Invoke();
+        CHECK(log == std::vector<std::string>{"reg_during"});
+    }
+
+    // 5. Nested reentrant dispatch + Clear during dispatch
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&VoidOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+        mut.nestedBudget = 1;
+        TraceContext tail{&log, "tail"};
+
+        host.Register(&NestedReentrantCallback, &mut, kAltitudeHigh);
+        host.Register(&TraceVoidCallback, &tail, kAltitudeLow);
+
+        host.Invoke();
+        CHECK(g_voidOriginalCalls == 2);
+        const std::vector<std::string> expected = {
+            "reentrant_enter",
+            "reentrant_enter",
+            "tail:pre",
+            "tail:post",
+            "reentrant_exit",
+            "tail:pre",
+            "tail:post",
+            "reentrant_exit",
+        };
+        CHECK(log == expected);
+
+        // Clear during dispatch skips remaining hooks and leaves host empty afterwards
+        host.Clear();
+        log.clear();
+        g_voidOriginalCalls = 0;
+        host.Register(&ClearDuringDispatch, &mut, kAltitudeHigh);
+        host.Register(&TraceVoidCallback, &tail, kAltitudeLow);
+        host.Invoke();
+        CHECK(log == std::vector<std::string>{"clear"});
+        CHECK(g_voidOriginalCalls == 1);
+        CHECK(host.Empty());
+    }
+
+    return 0;
+}
+
+int TestDownloadExtAbiAndBaseInterface()
+{
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcDownloadExt>,
+                  "IGoldSrcDownloadExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcDownloadExt>,
+                  "IGoldSrcDownloadExt must be a pure virtual interface");
+
+    g_voidOriginalCalls = 0;
+    CMockDownloadExt mock(&VoidOriginal);
+
+    // Single-inheritance vtable check: casting via IBaseInterface* must not shift the pointer.
+    ::IBaseInterface*    basePtr = &mock;
+    IGoldSrcDownloadExt* extPtr  = static_cast<IGoldSrcDownloadExt*>(basePtr);
+    CHECK(static_cast<void*>(basePtr) == static_cast<void*>(extPtr));
+
+    int                 dummyClientStorage = 42;
+    auto*               dummyClient        = reinterpret_cast<GoldSrcOpaqueClient*>(&dummyClientStorage);
+    mock.m_source                          = CommandSource::kClient;
+    mock.m_client                          = dummyClient;
+
+    struct HookState
+    {
+        IGoldSrcDownloadExt* ext     = nullptr;
+        bool                 drop    = false;
+        int                  invoked = 0;
+    };
+
+    HookState state{extPtr, true, 0};
+
+    const HookHandle handle = extPtr->RegisterBeginFileDownloadHook(
+        [](IHookChain<void>* chain, void* userData) noexcept
+        {
+            auto* s = static_cast<HookState*>(userData);
+            ++s->invoked;
+            if (s->drop && s->ext->GetCommandSource() == CommandSource::kClient && s->ext->GetHostClient() != nullptr)
+            {
+                s->ext->DropClient(s->ext->GetHostClient(), false, "blocked");
+                return;
+            }
+            chain->CallNext();
+        },
+        &state,
+        kAltitudeNormal);
+
+    CHECK(handle != kInvalidHookHandle);
+
+    mock.Trigger();
+    CHECK(state.invoked == 1);
+    CHECK(g_voidOriginalCalls == 0);
+    CHECK(mock.m_dropCount == 1);
+    CHECK(mock.m_lastDroppedClient == dummyClient);
+    CHECK(!mock.m_lastDropCrash);
+    CHECK(mock.m_lastDropReason == "blocked");
+
+    state.drop = false;
+    mock.Trigger();
+    CHECK(state.invoked == 2);
+    CHECK(g_voidOriginalCalls == 1);
+
+    CHECK(extPtr->UnregisterBeginFileDownloadHook(handle));
+    CHECK(!extPtr->UnregisterBeginFileDownloadHook(handle));
+
+    mock.Trigger();
+    CHECK(state.invoked == 2);
+    CHECK(g_voidOriginalCalls == 2);
+
+    return 0;
+}
+
+} // namespace
+
+int main()
+{
+    if (TestEmptyAndNullOriginal() != 0)
+        return 1;
+    if (TestAltitudeAndFifoOrder() != 0)
+        return 1;
+    if (TestSuppressionAndReturnValueTransformation() != 0)
+        return 1;
+    if (TestCallOriginalAndRepeatedCallNext() != 0)
+        return 1;
+    if (TestReentrancyAndSelfModification() != 0)
+        return 1;
+    if (TestDownloadExtAbiAndBaseInterface() != 0)
+        return 1;
+
+    std::cout << "All GoldSrcExt tests passed.\n";
+    return 0;
+}

@@ -1,0 +1,40 @@
+# GoldSrcExt
+
+Portable, header-only, ABI-stable C++17 extension and whole-function HookChain contracts shared between GoldSrc / HLND2T engines and Metamod plugins.
+
+## Headers
+
+All public headers live under `include/GoldSrcExt/`:
+
+- `GoldSrcExt/base_interface.h` — Adapts Valve's `::IBaseInterface` across HLSDK, HLND2T, GoldSrcSDK, and standalone builds via `__has_include(<interface.h>)` (with an explicit `GOLDSRCEXT_INTERFACE_HEADER` override and a standalone layout-compatible fallback).
+- `GoldSrcExt/hook_chain.h` — Pure ABI hook chain types (`HookHandle`, `HookAltitude`, `IHookChain<Ret, Args...>`, `HookCallbackFn<Ret, Args...>`).
+- `GoldSrcExt/hook_chain_host.h` — Header-only host-side dispatcher (`CHookChainHost<Ret, Args...>`) supporting descending altitude ordering, FIFO tie-breaking, `CallNext` / `CallOriginal`, and reentrancy-safe registration/unregistration.
+- `GoldSrcExt/download_ext.h` — `IGoldSrcDownloadExt` (`"GoldSrcServerExt_Download_001"`), deriving from `::IBaseInterface`, providing whole-function download interception and client drop primitives without exposing private `client_t` layouts.
+
+## ABI & Portability Guarantees
+
+- **C++17, zero STL across binary boundaries**: virtual interfaces pass only primitive types, pointers, opaque handles, and plain function pointers.
+- **No exceptions or RTTI required**: all headers compile cleanly under both default settings and `-fno-exceptions -fno-rtti`. All virtual methods and hook callbacks are `noexcept`.
+- **Whole-function hooks only**: portable contracts never encode mid-function instruction offsets or binary-specific patch points.
+- **Strict interface versioning**: once an interface version string (e.g. `GoldSrcServerExt_Download_001`) is published, existing virtual slots and signatures are frozen. Breaking changes require a new version string.
+- **Per-module, per-function backend selection**: plugins query the host module's `CreateInterface` first and fall back to legacy gamedata/inline-hook bridges only when the host does not expose the interface.
+
+## CMake Usage
+
+```cmake
+# Via submodule or FetchContent
+add_subdirectory(thirdparty/GoldSrcExt)
+target_link_libraries(my_plugin PRIVATE GoldSrcExt::Headers)
+```
+
+To build and run the standalone unit tests:
+
+```bash
+cmake -S . -B build -DGOLDSRCEXT_BUILD_TESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
