@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <type_traits>
 #include <vector>
 
@@ -65,6 +66,23 @@ public:
         entry.order    = m_nextOrder++;
         entry.removed  = false;
 
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+        try
+        {
+            if (m_dispatchDepth > 0)
+            {
+                m_pendingAdds.push_back(entry);
+            }
+            else
+            {
+                InsertSorted(entry);
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            return kInvalidHookHandle;
+        }
+#else
         if (m_dispatchDepth > 0)
         {
             m_pendingAdds.push_back(entry);
@@ -73,6 +91,7 @@ public:
         {
             InsertSorted(entry);
         }
+#endif
 
         return handle;
     }
@@ -190,7 +209,7 @@ private:
             return Ret{};
     }
 
-    void InsertSorted(const Entry& entry) noexcept
+    void InsertSorted(const Entry& entry)
     {
         auto pos = std::upper_bound(m_entries.begin(), m_entries.end(), entry, EntryPrecedes);
         m_entries.insert(pos, entry);
@@ -208,9 +227,21 @@ private:
 
         if (!m_pendingAdds.empty())
         {
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+            try
+            {
+                m_entries.reserve(m_entries.size() + m_pendingAdds.size());
+                for (const Entry& pending : m_pendingAdds)
+                    InsertSorted(pending);
+            }
+            catch (const std::bad_alloc&)
+            {
+            }
+#else
             m_entries.reserve(m_entries.size() + m_pendingAdds.size());
             for (const Entry& pending : m_pendingAdds)
                 InsertSorted(pending);
+#endif
             m_pendingAdds.clear();
         }
     }

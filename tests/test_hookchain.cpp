@@ -1,4 +1,5 @@
 #include <GoldSrcExt/download_ext.h>
+#include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/hook_chain_host.h>
 
 #include <iostream>
@@ -24,6 +25,7 @@ using goldsrcext::CHookChainHost;
 using goldsrcext::CommandSource;
 using goldsrcext::GoldSrcOpaqueClient;
 using goldsrcext::HookHandle;
+using goldsrcext::IGameDllProxyHost;
 using goldsrcext::IGoldSrcDownloadExt;
 using goldsrcext::IHookChain;
 using goldsrcext::kAltitudeHigh;
@@ -552,6 +554,47 @@ int TestDownloadExtAbiAndBaseInterface()
     mock.Trigger();
     CHECK(state.invoked == 2);
     CHECK(g_voidOriginalCalls == 2);
+
+    // IGameDllProxyHost ABI / single-inheritance base check
+    static_assert(std::is_base_of_v<::IBaseInterface, IGameDllProxyHost>,
+                  "IGameDllProxyHost must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGameDllProxyHost>,
+                  "IGameDllProxyHost must be a pure virtual interface");
+
+    class CMockProxyHost final : public IGameDllProxyHost
+    {
+    public:
+        bool RegisterRealGameDll(void* moduleHandle, const char* modulePath) noexcept override
+        {
+            if (!moduleHandle)
+                return false;
+            m_handle = moduleHandle;
+            m_path   = modulePath ? modulePath : "";
+            return true;
+        }
+
+        void UnregisterRealGameDll() noexcept override
+        {
+            m_handle = nullptr;
+            m_path.clear();
+        }
+
+        void*       m_handle = nullptr;
+        std::string m_path;
+    };
+
+    CMockProxyHost    proxyHost;
+    ::IBaseInterface* proxyBase = &proxyHost;
+    auto*             proxyPtr  = static_cast<IGameDllProxyHost*>(proxyBase);
+    CHECK(static_cast<void*>(proxyBase) == static_cast<void*>(proxyPtr));
+    CHECK(!proxyPtr->RegisterRealGameDll(nullptr, "hl.dll"));
+    int fakeModule = 1;
+    CHECK(proxyPtr->RegisterRealGameDll(&fakeModule, "valve/dlls/hl.dll"));
+    CHECK(proxyHost.m_handle == &fakeModule);
+    CHECK(proxyHost.m_path == "valve/dlls/hl.dll");
+    proxyPtr->UnregisterRealGameDll();
+    CHECK(proxyHost.m_handle == nullptr);
+    CHECK(proxyHost.m_path.empty());
 
     return 0;
 }
