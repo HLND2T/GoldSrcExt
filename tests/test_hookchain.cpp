@@ -1,6 +1,7 @@
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/hook_chain_host.h>
+#include <GoldSrcExt/svencoop/server/angelscript_ext.h>
 
 #include <iostream>
 #include <string>
@@ -595,6 +596,130 @@ int TestDownloadExtAbiAndBaseInterface()
     proxyPtr->UnregisterRealGameDll();
     CHECK(proxyHost.m_handle == nullptr);
     CHECK(proxyHost.m_path.empty());
+
+    // ISvenCoopAngelScriptExt ABI / POD / single-inheritance base check
+    using goldsrcext::svencoop::ASDictIteratorStorage;
+    using goldsrcext::svencoop::ASDirInitCallbackFn;
+    using goldsrcext::svencoop::ASDocInitCallbackFn;
+    using goldsrcext::svencoop::ASFuncPtrDesc;
+    using goldsrcext::svencoop::ASScriptBuilderDefineCallbackFn;
+    using goldsrcext::svencoop::ISvenCoopAngelScriptExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, ISvenCoopAngelScriptExt>,
+                  "ISvenCoopAngelScriptExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<ISvenCoopAngelScriptExt>,
+                  "ISvenCoopAngelScriptExt must be a pure virtual interface");
+    static_assert(std::is_standard_layout_v<ASFuncPtrDesc>,
+                  "ASFuncPtrDesc must be standard layout");
+    static_assert(std::is_trivially_copyable_v<ASFuncPtrDesc>,
+                  "ASFuncPtrDesc must be trivially copyable");
+    static_assert(std::is_standard_layout_v<ASDictIteratorStorage>,
+                  "ASDictIteratorStorage must be standard layout");
+    static_assert(sizeof(ASDictIteratorStorage) == sizeof(void*) * 2,
+                  "ASDictIteratorStorage must hold two pointers");
+
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptExtInterfaceName) == "SvenCoopServerExt_AngelScript_001");
+
+    class CMockSvenCoopASExt final : public ISvenCoopAngelScriptExt
+    {
+    public:
+        HookHandle RegisterDocInitCallback(ASDocInitCallbackFn cb, void* ud, std::int32_t) noexcept override
+        {
+            if (m_docInit || !cb)
+                return kInvalidHookHandle;
+            m_docCb = cb;
+            m_docUd = ud;
+            return 1;
+        }
+        bool UnregisterDocInitCallback(HookHandle h) noexcept override { return h == 1; }
+        bool IsDocInitialized() const noexcept override { return m_docInit; }
+
+        HookHandle RegisterDirInitCallback(ASDirInitCallbackFn, void*, std::int32_t) noexcept override { return kInvalidHookHandle; }
+        bool       UnregisterDirInitCallback(HookHandle) noexcept override { return false; }
+        bool       IsDirInitialized() const noexcept override { return false; }
+
+        HookHandle RegisterScriptBuilderDefineCallback(ASScriptBuilderDefineCallbackFn, void*, std::int32_t) noexcept override { return kInvalidHookHandle; }
+        bool       UnregisterScriptBuilderDefineCallback(HookHandle) noexcept override { return false; }
+
+        void RegisterObjectType(CASDocumentation*, const char*, const char*, int, std::uint32_t) noexcept override {}
+        void RegisterObjectProperty(CASDocumentation*, const char*, const char*, const char*, int) noexcept override {}
+        void RegisterGlobalProperty(CASDocumentation*, const char*, const char*, void*) noexcept override {}
+        void RegisterGlobalFunction(CASDocumentation*, const char*, const char*, void*, std::uint32_t) noexcept override {}
+        void RegisterObjectMethod(CASDocumentation*, const char*, const char*, const char*, void*, std::uint32_t) noexcept override {}
+        void RegisterObjectMethodEx(CASDocumentation*, const char*, const char*, const char*, const ASFuncPtrDesc*, std::uint32_t) noexcept override {}
+        void RegisterObjectBehaviour(CASDocumentation*, const char*, const char*, int, const char*, void*, std::uint32_t) noexcept override {}
+        void RegisterObjectBehaviourEx(CASDocumentation*, const char*, const char*, int, const char*, const ASFuncPtrDesc*, std::uint32_t) noexcept override {}
+        void RegisterFuncDef(CASDocumentation*, const char*, const char*) noexcept override {}
+        void RegisterEnum(CASDocumentation*, const char*, const char*, int) noexcept override {}
+        void RegisterEnumValue(CASDocumentation*, const char*, const char*, const char*, int) noexcept override {}
+        void SetDefaultNamespace(CASDocumentation*, const char*) noexcept override {}
+
+        void CreateDirectory(CASDirectoryList*, const char*, std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t) noexcept override {}
+        void ScriptBuilderDefineWord(CScriptBuilder*, const char*) noexcept override {}
+
+        CASServerManager* GetServerManager() noexcept override { return nullptr; }
+        asIScriptEngine*  GetScriptEngine() noexcept override { return nullptr; }
+        CASModule*        GetCurrentModule() noexcept override { return nullptr; }
+        asIScriptContext* GetCurrentContext() noexcept override { return nullptr; }
+        asITypeInfo*      GetTypeInfoByName(const char*) noexcept override { return nullptr; }
+
+        CASHook*     RegisterHook(const char*, int, std::uint8_t, std::uint8_t, const char*, const char*, const char*) noexcept override { return nullptr; }
+        bool         CallHookV(CASHook*, int, std::va_list) noexcept override { return false; }
+        CASFunction* CreateCASFunction(asIScriptFunction*, CASModule*, bool) noexcept override { return nullptr; }
+        bool         CallCallableV(CASFunction*, int, std::va_list) noexcept override { return false; }
+        void         ReleaseCASFunction(CASFunction*) noexcept override {}
+        bool         RefCountedInternalRelease(void*) noexcept override { return false; }
+
+        void               CStringAssign(CString*, const char*, std::size_t) noexcept override {}
+        void               CStringDestroy(CString*) noexcept override {}
+        const char*        CStringData(const CString*) noexcept override { return ""; }
+        std::size_t        CStringLength(const CString*) noexcept override { return 0; }
+        void               ScriptAnyRelease(CScriptAny*) noexcept override {}
+        void               ScriptArrayRelease(CScriptArray*) noexcept override {}
+        bool               ScriptArrayGetBuffer(CScriptArray*, void**, std::size_t*) noexcept override { return false; }
+        bool               BlobGetData(const CASBLOB*, const void**, std::size_t*) noexcept override { return false; }
+        CScriptDictionary* DictCreate(asIScriptEngine*) noexcept override { return nullptr; }
+        void               DictAddRef(CScriptDictionary*) noexcept override {}
+        void               DictRelease(CScriptDictionary*) noexcept override {}
+        void               DictSet(CScriptDictionary*, const CString*, const void*, int) noexcept override {}
+        bool               DictGet(CScriptDictionary*, const CString*, void*, int) noexcept override { return false; }
+        bool               DictExists(CScriptDictionary*, const CString*) noexcept override { return false; }
+        bool               DictIsEmpty(CScriptDictionary*) noexcept override { return true; }
+        std::uint32_t      DictGetSize(CScriptDictionary*) noexcept override { return 0; }
+        bool               DictDelete(CScriptDictionary*, const CString*) noexcept override { return false; }
+        void               DictDeleteAll(CScriptDictionary*) noexcept override {}
+        void               DictBegin(CScriptDictionary*, ASDictIteratorStorage*) noexcept override {}
+        void               DictEnd(CScriptDictionary*, ASDictIteratorStorage*) noexcept override {}
+        bool               DictIterNotEqual(const ASDictIteratorStorage*, const ASDictIteratorStorage*) noexcept override { return false; }
+        bool               DictIterGetValue(const ASDictIteratorStorage*, void*, int) noexcept override { return false; }
+        const CString*     DictIterGetKey(const ASDictIteratorStorage*) noexcept override { return nullptr; }
+        void               DictIterIncrement(ASDictIteratorStorage*) noexcept override {}
+
+        void FireDocInit(CASDocumentation* docs)
+        {
+            m_docInit = true;
+            if (m_docCb)
+                m_docCb(docs, m_docUd);
+        }
+
+        bool                m_docInit = false;
+        ASDocInitCallbackFn m_docCb   = nullptr;
+        void*               m_docUd   = nullptr;
+    };
+
+    CMockSvenCoopASExt asMock;
+    ::IBaseInterface*  asBase = &asMock;
+    auto*              asPtr  = static_cast<ISvenCoopAngelScriptExt*>(asBase);
+    CHECK(static_cast<void*>(asBase) == static_cast<void*>(asPtr));
+    int docCalls = 0;
+    auto docCb   = [](CASDocumentation*, void* ud) noexcept { ++(*static_cast<int*>(ud)); };
+    const HookHandle docHandle = asPtr->RegisterDocInitCallback(docCb, &docCalls);
+    CHECK(docHandle != kInvalidHookHandle);
+    CHECK(!asPtr->IsDocInitialized());
+    asMock.FireDocInit(nullptr);
+    CHECK(asPtr->IsDocInitialized());
+    CHECK(docCalls == 1);
+    CHECK(asPtr->RegisterDocInitCallback(docCb, &docCalls) == kInvalidHookHandle);
 
     return 0;
 }
