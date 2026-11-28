@@ -206,7 +206,7 @@ public:
     // Virtual file system & script builder
     // -------------------------------------------------------------------------
 
-    virtual void CreateDirectory(
+    virtual void CreateVirtualDirectory(
         CASDirectoryList* dirList,
         const char*       path,
         std::uint8_t      moduleFlags,

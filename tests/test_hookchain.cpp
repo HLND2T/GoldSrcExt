@@ -654,7 +654,7 @@ int TestDownloadExtAbiAndBaseInterface()
         void RegisterEnumValue(CASDocumentation*, const char*, const char*, const char*, int) noexcept override {}
         void SetDefaultNamespace(CASDocumentation*, const char*) noexcept override {}
 
-        void CreateDirectory(CASDirectoryList*, const char*, std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t) noexcept override {}
+        void CreateVirtualDirectory(CASDirectoryList*, const char*, std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t) noexcept override {}
         void ScriptBuilderDefineWord(CScriptBuilder*, const char*) noexcept override {}
 
         CASServerManager* GetServerManager() noexcept override { return nullptr; }
