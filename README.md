@@ -14,6 +14,7 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/server_physics_ext.h` — `IGoldSrcServerPhysicsExt` (`"GoldSrcServerExt_Physics_001"`), deriving from `::IBaseInterface`, providing whole-function physics/push/movevars hook chains, precached model & frametime queries, and `TestEntityPositionEx` without exposing private `areanode_t` layouts.
 - `GoldSrcExt/svencoop/server/angelscript_ext.h` — `goldsrcext::svencoop::ISvenCoopAngelScriptExt` (`"SvenCoopServerExt_AngelScript_001"`), deriving from `::IBaseInterface`, exposing Sven Co-op server AngelScript lifecycle callbacks, API registration, hook/callable dispatch, and container helpers without private symbol scanning or `asSFuncPtr` layout coupling.
 - `GoldSrcExt/svencoop/server/playermove_ext.h` — `goldsrcext::svencoop::ISvenCoopPlayerMoveExt` (`"SvenCoopServerExt_PlayerMove_001"`), deriving from `::IBaseInterface`, providing whole-function `PlayStepSound` and `PM_PlaySoundFX_SERVER` hooks without private `CPlayerMove` member offsets.
+- `GoldSrcExt/svencoop/server/entity_hooks_ext.h` — `goldsrcext::svencoop::ISvenCoopEntityHooksExt` (`"SvenCoopServerExt_EntityHooks_001"`), deriving from `::IBaseInterface`, providing whole-function hooks for `TraceAttack`, breakable damage/death, player damage/healing, entity relationship, and grapple target classification without vtable patching or private entity member offsets.
 
 ## ABI & Portability Guarantees
 

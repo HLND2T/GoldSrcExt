@@ -3,6 +3,7 @@
 #include <GoldSrcExt/hook_chain_host.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
+#include <GoldSrcExt/svencoop/server/entity_hooks_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
 
 #include <cstddef>
@@ -886,6 +887,119 @@ int TestDownloadExtAbiAndBaseInterface()
     pmMock.TriggerStep(nullptr, 1, 0.5f, false);
     CHECK(stepCalls == 1);
     CHECK(pmPtr->UnregisterPlayStepSoundHook(stepH));
+
+    // ISvenCoopEntityHooksExt ABI / single-inheritance base check
+    using goldsrcext::svencoop::EntityTraceAttackKind;
+    using goldsrcext::svencoop::ISvenCoopEntityHooksExt;
+    static_assert(std::is_base_of_v<::IBaseInterface, ISvenCoopEntityHooksExt>,
+                  "ISvenCoopEntityHooksExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<ISvenCoopEntityHooksExt>,
+                  "ISvenCoopEntityHooksExt must be a pure virtual interface");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityHooksExtInterfaceName) == "SvenCoopServerExt_EntityHooks_001");
+
+    class CMockEntityHooksExt final : public ISvenCoopEntityHooksExt
+    {
+    public:
+        HookHandle RegisterTraceAttackHook(
+            goldsrcext::HookCallbackFn<void, EntityTraceAttackKind, void*, edict_s*, entvars_s*, float, const float*, void*, int> cb,
+            void*                                                                                                                 ud,
+            std::int32_t                                                                                                          alt) noexcept override
+        {
+            return m_traceAttack.Register(cb, ud, alt);
+        }
+        bool UnregisterTraceAttackHook(HookHandle h) noexcept override { return m_traceAttack.Unregister(h); }
+
+        HookHandle RegisterBreakableTakeDamageHook(
+            goldsrcext::HookCallbackFn<int, void*, entvars_s*, entvars_s*, float, int> cb,
+            void*                                                                      ud,
+            std::int32_t                                                               alt) noexcept override
+        {
+            return m_breakableTakeDamage.Register(cb, ud, alt);
+        }
+        bool UnregisterBreakableTakeDamageHook(HookHandle h) noexcept override { return m_breakableTakeDamage.Unregister(h); }
+
+        HookHandle RegisterBreakableKilledHook(
+            goldsrcext::HookCallbackFn<void, void*, entvars_s*, int> cb,
+            void*                                                    ud,
+            std::int32_t                                             alt) noexcept override
+        {
+            return m_breakableKilled.Register(cb, ud, alt);
+        }
+        bool UnregisterBreakableKilledHook(HookHandle h) noexcept override { return m_breakableKilled.Unregister(h); }
+
+        HookHandle RegisterPlayerTakeDamageHook(
+            goldsrcext::HookCallbackFn<int, void*, entvars_s*, entvars_s*, float, int> cb,
+            void*                                                                      ud,
+            std::int32_t                                                               alt) noexcept override
+        {
+            return m_playerTakeDamage.Register(cb, ud, alt);
+        }
+        bool UnregisterPlayerTakeDamageHook(HookHandle h) noexcept override { return m_playerTakeDamage.Unregister(h); }
+
+        HookHandle RegisterPlayerTakeHealthHook(
+            goldsrcext::HookCallbackFn<bool, void*, float, int, int> cb,
+            void*                                                    ud,
+            std::int32_t                                             alt) noexcept override
+        {
+            return m_playerTakeHealth.Register(cb, ud, alt);
+        }
+        bool UnregisterPlayerTakeHealthHook(HookHandle h) noexcept override { return m_playerTakeHealth.Unregister(h); }
+
+        HookHandle RegisterEntityRelationshipHook(
+            goldsrcext::HookCallbackFn<int, void*, void*, bool> cb,
+            void*                                               ud,
+            std::int32_t                                        alt) noexcept override
+        {
+            return m_relationship.Register(cb, ud, alt);
+        }
+        bool UnregisterEntityRelationshipHook(HookHandle h) noexcept override { return m_relationship.Unregister(h); }
+
+        HookHandle RegisterGrappleGetMonsterTypeHook(
+            goldsrcext::HookCallbackFn<int, void*, void*> cb,
+            void*                                         ud,
+            std::int32_t                                  alt) noexcept override
+        {
+            return m_grapple.Register(cb, ud, alt);
+        }
+        bool UnregisterGrappleGetMonsterTypeHook(HookHandle h) noexcept override { return m_grapple.Unregister(h); }
+
+        bool TriggerPlayerTakeHealth(void* player, float hp, int bits, int cap) noexcept
+        {
+            return m_playerTakeHealth.InvokeWithOriginal(
+                [](void*, float h, int, int) noexcept { return h > 0.0f; },
+                player, hp, bits, cap);
+        }
+
+        int TriggerRelationship(void* ent, void* other, bool ignoreNoTarget) noexcept
+        {
+            return m_relationship.InvokeWithOriginal(
+                [](void*, void*, bool) noexcept { return 1; },
+                ent, other, ignoreNoTarget);
+        }
+
+    private:
+        CHookChainHost<void, EntityTraceAttackKind, void*, edict_s*, entvars_s*, float, const float*, void*, int> m_traceAttack;
+        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                            m_breakableTakeDamage;
+        CHookChainHost<void, void*, entvars_s*, int>                                                              m_breakableKilled;
+        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                            m_playerTakeDamage;
+        CHookChainHost<bool, void*, float, int, int>                                                              m_playerTakeHealth;
+        CHookChainHost<int, void*, void*, bool>                                                                   m_relationship;
+        CHookChainHost<int, void*, void*>                                                                         m_grapple;
+    };
+
+    CMockEntityHooksExt      ehMock;
+    ::IBaseInterface*        ehBase = &ehMock;
+    ISvenCoopEntityHooksExt* ehPtr  = static_cast<ISvenCoopEntityHooksExt*>(ehBase);
+    CHECK(static_cast<void*>(ehBase) == static_cast<void*>(ehPtr));
+
+    const HookHandle relH = ehPtr->RegisterEntityRelationshipHook(
+        [](IHookChain<int, void*, void*, bool>*, void*, void*, void*, bool) noexcept { return 4; },
+        nullptr);
+    CHECK(relH != kInvalidHookHandle);
+    CHECK(ehMock.TriggerRelationship(nullptr, nullptr, false) == 4);
+    CHECK(ehPtr->UnregisterEntityRelationshipHook(relH));
+    CHECK(ehMock.TriggerRelationship(nullptr, nullptr, false) == 1);
+    CHECK(ehMock.TriggerPlayerTakeHealth(nullptr, 25.0f, 0, 100));
 
     return 0;
 }
