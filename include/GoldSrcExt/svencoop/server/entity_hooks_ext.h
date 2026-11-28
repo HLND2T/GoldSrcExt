@@ -132,37 +132,37 @@ public:
 
     // Hook around monster TakeDamage(pevInflictor, pevAttacker, flDamage, bitsDamageType).
     virtual HookHandle RegisterMonsterTakeDamageHook(
-        HookCallbackFn<int, MonsterTakeDamageKind, void*, edict_s*, entvars_s*, entvars_s*, float, int> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<int, MonsterTakeDamageKind, void*, edict_s*, entvars_s*, entvars_s*, float, int> callback,
+        void*                                                                                           userData,
+        std::int32_t                                                                                    altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterMonsterTakeDamageHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterMonsterTakeDamageHook(HookHandle handle) noexcept = 0;
 
     // Hook around CBaseEntity::FireBullets(...).
     // `vecSrc`, `vecDirShooting`, and `vecSpread` each point to 3 floats.
     virtual HookHandle RegisterFireBulletsHook(
-        HookCallbackFn<void, void*, edict_s*, std::uint32_t, const float*, const float*, const float*, float, int, int, int, entvars_s*, int> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<void, void*, edict_s*, std::uint32_t, const float*, const float*, const float*, float, int, int, int, entvars_s*, int> callback,
+        void*                                                                                                                                  userData,
+        std::int32_t                                                                                                                           altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterFireBulletsHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterFireBulletsHook(HookHandle handle) noexcept = 0;
 
     // Hook around GetScheduleOfType(int scheduleType) on monsters.
     // Returns opaque Schedule_t*.
     virtual HookHandle RegisterMonsterGetScheduleOfTypeHook(
-        HookCallbackFn<void*, MonsterScheduleKind, void*, edict_s*, int> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<void*, MonsterScheduleKind, void*, edict_s*, int> callback,
+        void*                                                            userData,
+        std::int32_t                                                     altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterMonsterGetScheduleOfTypeHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterMonsterGetScheduleOfTypeHook(HookHandle handle) noexcept = 0;
 
     // Hook around CPlayerAmmo::AddAmmo(CBaseEntity* other).
     virtual HookHandle RegisterPlayerAmmoAddHook(
-        HookCallbackFn<bool, void*, edict_s*, void*, edict_s*> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<bool, void*, edict_s*, void*, edict_s*> callback,
+        void*                                                  userData,
+        std::int32_t                                           altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterPlayerAmmoAddHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterPlayerAmmoAddHook(HookHandle handle) noexcept = 0;
 };
 
 } // namespace svencoop

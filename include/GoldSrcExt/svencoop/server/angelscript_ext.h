@@ -307,25 +307,25 @@ public:
     // -------------------------------------------------------------------------
 
     virtual HookHandle RegisterMapInitHook(
-        HookCallbackFn<bool> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<bool> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterMapInitHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterMapInitHook(HookHandle handle) noexcept = 0;
 
     virtual HookHandle RegisterMapActivateHook(
-        HookCallbackFn<bool> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<bool> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterMapActivateHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterMapActivateHook(HookHandle handle) noexcept = 0;
 
     virtual HookHandle RegisterMapStartHook(
-        HookCallbackFn<bool> /*callback*/,
-        void* /*userData*/,
-        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+        HookCallbackFn<bool> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
 
-    virtual bool UnregisterMapStartHook(HookHandle /*handle*/) noexcept { return false; }
+    virtual bool UnregisterMapStartHook(HookHandle handle) noexcept = 0;
 };
 
 } // namespace svencoop
