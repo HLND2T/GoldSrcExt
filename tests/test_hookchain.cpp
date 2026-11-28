@@ -701,6 +701,27 @@ int TestDownloadExtAbiAndBaseInterface()
         const CString*     DictIterGetKey(const ASDictIteratorStorage*) noexcept override { return nullptr; }
         void               DictIterIncrement(ASDictIteratorStorage*) noexcept override {}
 
+        HookHandle RegisterMapInitHook(goldsrcext::HookCallbackFn<bool> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_mapInit.Register(cb, ud, alt);
+        }
+        bool       UnregisterMapInitHook(HookHandle h) noexcept override { return m_mapInit.Unregister(h); }
+        HookHandle RegisterMapActivateHook(goldsrcext::HookCallbackFn<bool> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_mapActivate.Register(cb, ud, alt);
+        }
+        bool       UnregisterMapActivateHook(HookHandle h) noexcept override { return m_mapActivate.Unregister(h); }
+        HookHandle RegisterMapStartHook(goldsrcext::HookCallbackFn<bool> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_mapStart.Register(cb, ud, alt);
+        }
+        bool UnregisterMapStartHook(HookHandle h) noexcept override { return m_mapStart.Unregister(h); }
+
+        bool TriggerMapInit() noexcept
+        {
+            return m_mapInit.InvokeWithOriginal([]() noexcept { return true; });
+        }
+
         void FireDocInit(CASDocumentation* docs)
         {
             m_docInit = true;
@@ -708,9 +729,12 @@ int TestDownloadExtAbiAndBaseInterface()
                 m_docCb(docs, m_docUd);
         }
 
-        bool                m_docInit = false;
-        ASDocInitCallbackFn m_docCb   = nullptr;
-        void*               m_docUd   = nullptr;
+        bool                 m_docInit = false;
+        ASDocInitCallbackFn  m_docCb   = nullptr;
+        void*                m_docUd   = nullptr;
+        CHookChainHost<bool> m_mapInit;
+        CHookChainHost<bool> m_mapActivate;
+        CHookChainHost<bool> m_mapStart;
     };
 
     CMockSvenCoopASExt asMock;
@@ -893,6 +917,8 @@ int TestDownloadExtAbiAndBaseInterface()
     // ISvenCoopEntityHooksExt ABI / single-inheritance base check
     using goldsrcext::svencoop::EntityTraceAttackKind;
     using goldsrcext::svencoop::ISvenCoopEntityHooksExt;
+    using goldsrcext::svencoop::MonsterScheduleKind;
+    using goldsrcext::svencoop::MonsterTakeDamageKind;
     static_assert(std::is_base_of_v<::IBaseInterface, ISvenCoopEntityHooksExt>,
                   "ISvenCoopEntityHooksExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<ISvenCoopEntityHooksExt>,
@@ -965,6 +991,42 @@ int TestDownloadExtAbiAndBaseInterface()
         }
         bool UnregisterGrappleGetMonsterTypeHook(HookHandle h) noexcept override { return m_grapple.Unregister(h); }
 
+        HookHandle RegisterMonsterTakeDamageHook(
+            goldsrcext::HookCallbackFn<int, MonsterTakeDamageKind, void*, edict_s*, entvars_s*, entvars_s*, float, int> cb,
+            void*                                                                                                       ud,
+            std::int32_t                                                                                                alt) noexcept override
+        {
+            return m_monsterTakeDamage.Register(cb, ud, alt);
+        }
+        bool UnregisterMonsterTakeDamageHook(HookHandle h) noexcept override { return m_monsterTakeDamage.Unregister(h); }
+
+        HookHandle RegisterFireBulletsHook(
+            goldsrcext::HookCallbackFn<void, void*, edict_s*, std::uint32_t, const float*, const float*, const float*, float, int, int, int, entvars_s*, int> cb,
+            void*                                                                                                                                              ud,
+            std::int32_t                                                                                                                                       alt) noexcept override
+        {
+            return m_fireBullets.Register(cb, ud, alt);
+        }
+        bool UnregisterFireBulletsHook(HookHandle h) noexcept override { return m_fireBullets.Unregister(h); }
+
+        HookHandle RegisterMonsterGetScheduleOfTypeHook(
+            goldsrcext::HookCallbackFn<void*, MonsterScheduleKind, void*, edict_s*, int> cb,
+            void*                                                                        ud,
+            std::int32_t                                                                 alt) noexcept override
+        {
+            return m_schedule.Register(cb, ud, alt);
+        }
+        bool UnregisterMonsterGetScheduleOfTypeHook(HookHandle h) noexcept override { return m_schedule.Unregister(h); }
+
+        HookHandle RegisterPlayerAmmoAddHook(
+            goldsrcext::HookCallbackFn<bool, void*, edict_s*, void*, edict_s*> cb,
+            void*                                                              ud,
+            std::int32_t                                                       alt) noexcept override
+        {
+            return m_ammoAdd.Register(cb, ud, alt);
+        }
+        bool UnregisterPlayerAmmoAddHook(HookHandle h) noexcept override { return m_ammoAdd.Unregister(h); }
+
         bool TriggerPlayerTakeHealth(void* player, float hp, int bits, int cap) noexcept
         {
             return m_playerTakeHealth.InvokeWithOriginal(
@@ -980,13 +1042,17 @@ int TestDownloadExtAbiAndBaseInterface()
         }
 
     private:
-        CHookChainHost<void, EntityTraceAttackKind, void*, edict_s*, entvars_s*, float, const float*, void*, int> m_traceAttack;
-        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                            m_breakableTakeDamage;
-        CHookChainHost<void, void*, entvars_s*, int>                                                              m_breakableKilled;
-        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                            m_playerTakeDamage;
-        CHookChainHost<bool, void*, float, int, int>                                                              m_playerTakeHealth;
-        CHookChainHost<int, void*, void*, bool>                                                                   m_relationship;
-        CHookChainHost<int, void*, void*>                                                                         m_grapple;
+        CHookChainHost<void, EntityTraceAttackKind, void*, edict_s*, entvars_s*, float, const float*, void*, int>                             m_traceAttack;
+        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                                                        m_breakableTakeDamage;
+        CHookChainHost<void, void*, entvars_s*, int>                                                                                          m_breakableKilled;
+        CHookChainHost<int, void*, entvars_s*, entvars_s*, float, int>                                                                        m_playerTakeDamage;
+        CHookChainHost<bool, void*, float, int, int>                                                                                          m_playerTakeHealth;
+        CHookChainHost<int, void*, void*, bool>                                                                                               m_relationship;
+        CHookChainHost<int, void*, void*>                                                                                                     m_grapple;
+        CHookChainHost<int, MonsterTakeDamageKind, void*, edict_s*, entvars_s*, entvars_s*, float, int>                                       m_monsterTakeDamage;
+        CHookChainHost<void, void*, edict_s*, std::uint32_t, const float*, const float*, const float*, float, int, int, int, entvars_s*, int> m_fireBullets;
+        CHookChainHost<void*, MonsterScheduleKind, void*, edict_s*, int>                                                                      m_schedule;
+        CHookChainHost<bool, void*, edict_s*, void*, edict_s*>                                                                                m_ammoAdd;
     };
 
     CMockEntityHooksExt      ehMock;
@@ -1095,11 +1161,77 @@ int TestDownloadExtAbiAndBaseInterface()
             if (entity)
                 lastEndReviveTime = timeUntilRevive;
         }
+        bool IsMonster(const edict_s* entity) const noexcept override { return entity != nullptr && isMonster; }
+        int  Classify(const edict_s* entity) const noexcept override { return entity ? classify : 0; }
+        bool BodyTarget(const edict_s* entity, const float posSrc[3], float outTarget[3]) const noexcept override
+        {
+            if (!entity || !outTarget)
+                return false;
+            outTarget[0] = posSrc ? posSrc[0] : 0.0f;
+            outTarget[1] = posSrc ? posSrc[1] : 0.0f;
+            outTarget[2] = (posSrc ? posSrc[2] : 0.0f) + 32.0f;
+            return true;
+        }
+        int IRelationship(const edict_s* entity, const edict_s* other, bool) const noexcept override
+        {
+            return (entity && other) ? relationship : 0;
+        }
+        bool FVisible(const edict_s* entity, const edict_s* other, bool) const noexcept override
+        {
+            return entity != nullptr && other != nullptr;
+        }
+        bool IsFacing(const edict_s* entity, const entvars_s* pevOther, float) const noexcept override
+        {
+            return entity != nullptr && pevOther != nullptr;
+        }
+        int GiveAmmo(edict_s* entity, int amount, const char* name, int, bool) noexcept override
+        {
+            if (!entity || !name)
+                return -1;
+            lastAmmoAmount = amount;
+            return amount;
+        }
+        const char* GetMonsterFormattedName(const edict_s* monster) const noexcept override
+        {
+            return monster ? "Alien Grunt" : "";
+        }
+        edict_s* GetMonsterEnemy(const edict_s* monster) const noexcept override { return monster ? monsterEnemy : nullptr; }
+        void     SetMonsterEnemy(edict_s* monster, edict_s* enemy) noexcept override
+        {
+            if (monster)
+                monsterEnemy = enemy;
+        }
+        float GetMonsterFieldOfView(const edict_s* monster) const noexcept override { return monster ? monsterFov : 0.0f; }
+        void  SetMonsterFieldOfView(edict_s* monster, float fov) noexcept override
+        {
+            if (monster)
+                monsterFov = fov;
+        }
+        float GetMonsterDistTooFar(const edict_s* monster) const noexcept override { return monster ? monsterDistTooFar : 0.0f; }
+        void  SetMonsterDistTooFar(edict_s* monster, float dist) noexcept override
+        {
+            if (monster)
+                monsterDistTooFar = dist;
+        }
+        float GetMonsterDistLook(const edict_s* monster) const noexcept override { return monster ? monsterDistLook : 0.0f; }
+        void  SetMonsterDistLook(edict_s* monster, float dist) noexcept override
+        {
+            if (monster)
+                monsterDistLook = dist;
+        }
 
         edict_s* fakeEdict         = reinterpret_cast<edict_s*>(static_cast<std::uintptr_t>(0x1000));
         bool     isPlayer          = true;
         bool     isAlive           = true;
         bool     revivable         = true;
+        bool     isMonster         = true;
+        int      classify          = 5;
+        int      relationship      = 3;
+        int      lastAmmoAmount    = 0;
+        edict_s* monsterEnemy      = nullptr;
+        float    monsterFov        = 0.5f;
+        float    monsterDistTooFar = 1024.0f;
+        float    monsterDistLook   = 2048.0f;
         int      precacheCalls     = 0;
         float    lastTraceDamage   = 0.0f;
         int      lastTraceBits     = 0;
@@ -1155,6 +1287,36 @@ int TestDownloadExtAbiAndBaseInterface()
     CHECK(opMock.lastReviveTime == 2.5f);
     opSven->EndRevive(fakeEnt, 0.5f);
     CHECK(opMock.lastEndReviveTime == 0.5f);
+
+    CHECK(opSven->IsMonster(fakeEnt));
+    CHECK(opSven->Classify(fakeEnt) == 5);
+    const float srcPos[3] = {1.0f, 2.0f, 3.0f};
+    float       outPos[3] = {0.0f, 0.0f, 0.0f};
+    CHECK(opSven->BodyTarget(fakeEnt, srcPos, outPos) && outPos[2] == 35.0f);
+    CHECK(opSven->IRelationship(fakeEnt, fakeEnt, true) == 3);
+    CHECK(opSven->FVisible(fakeEnt, fakeEnt, false));
+    CHECK(opSven->GiveAmmo(fakeEnt, 30, "762nato", 300, false) == 30 && opMock.lastAmmoAmount == 30);
+    CHECK(std::string(opSven->GetMonsterFormattedName(fakeEnt)) == "Alien Grunt");
+    opSven->SetMonsterEnemy(fakeEnt, fakeEnt);
+    CHECK(opSven->GetMonsterEnemy(fakeEnt) == fakeEnt);
+    opSven->SetMonsterFieldOfView(fakeEnt, -1.0f);
+    CHECK(opSven->GetMonsterFieldOfView(fakeEnt) == -1.0f);
+    opSven->SetMonsterDistTooFar(fakeEnt, 1536.0f);
+    CHECK(opSven->GetMonsterDistTooFar(fakeEnt) == 1536.0f);
+    opSven->SetMonsterDistLook(fakeEnt, 3072.0f);
+    CHECK(opSven->GetMonsterDistLook(fakeEnt) == 3072.0f);
+
+    int              mapInitCalls = 0;
+    const HookHandle mapInitH     = asPtr->RegisterMapInitHook(
+        [](IHookChain<bool>* chain, void* ud) noexcept
+        {
+            ++(*static_cast<int*>(ud));
+            return chain->CallNext();
+        },
+        &mapInitCalls);
+    CHECK(mapInitH != kInvalidHookHandle);
+    CHECK(asMock.TriggerMapInit() && mapInitCalls == 1);
+    CHECK(asPtr->UnregisterMapInitHook(mapInitH));
 
     return 0;
 }

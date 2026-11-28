@@ -43,6 +43,26 @@ public:
     virtual bool IsRevivable(const edict_s* entity) const noexcept            = 0;
     virtual void BeginRevive(edict_s* entity, float timeUntilRevive) noexcept = 0;
     virtual void EndRevive(edict_s* entity, float timeUntilRevive) noexcept   = 0;
+
+    // Combat, visibility, and ammo operations (safe on nullptr / freed edicts).
+    virtual bool IsMonster(const edict_s* entity) const noexcept                                                 = 0;
+    virtual int  Classify(const edict_s* entity) const noexcept                                                  = 0;
+    virtual bool BodyTarget(const edict_s* entity, const float posSrc[3], float outTarget[3]) const noexcept     = 0;
+    virtual int  IRelationship(const edict_s* entity, const edict_s* other, bool ignoreNoTarget) const noexcept  = 0;
+    virtual bool FVisible(const edict_s* entity, const edict_s* other, bool ignoreGlass) const noexcept          = 0;
+    virtual bool IsFacing(const edict_s* entity, const entvars_s* pevOther, float tolerance) const noexcept      = 0;
+    virtual int  GiveAmmo(edict_s* entity, int amount, const char* name, int maxCarry, bool fromWeapon) noexcept = 0;
+
+    // CBaseMonster property accessors (return neutral values / no-op on non-monsters).
+    virtual const char* GetMonsterFormattedName(const edict_s* monster) const noexcept = 0;
+    virtual edict_s*    GetMonsterEnemy(const edict_s* monster) const noexcept         = 0;
+    virtual void        SetMonsterEnemy(edict_s* monster, edict_s* enemy) noexcept     = 0;
+    virtual float       GetMonsterFieldOfView(const edict_s* monster) const noexcept   = 0;
+    virtual void        SetMonsterFieldOfView(edict_s* monster, float fov) noexcept    = 0;
+    virtual float       GetMonsterDistTooFar(const edict_s* monster) const noexcept    = 0;
+    virtual void        SetMonsterDistTooFar(edict_s* monster, float dist) noexcept    = 0;
+    virtual float       GetMonsterDistLook(const edict_s* monster) const noexcept      = 0;
+    virtual void        SetMonsterDistLook(edict_s* monster, float dist) noexcept      = 0;
 };
 
 } // namespace svencoop
