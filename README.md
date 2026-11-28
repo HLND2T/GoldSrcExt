@@ -11,7 +11,9 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/hook_chain_host.h` — Header-only host-side dispatcher (`CHookChainHost<Ret, Args...>`) supporting descending altitude ordering, FIFO tie-breaking, `CallNext` / `CallOriginal`, and reentrancy-safe registration/unregistration.
 - `GoldSrcExt/download_ext.h` — `IGoldSrcDownloadExt` (`"GoldSrcServerExt_Download_001"`), deriving from `::IBaseInterface`, providing whole-function download interception and client drop primitives without exposing private `client_t` layouts.
 - `GoldSrcExt/game_dll_proxy_host.h` — `IGameDllProxyHost` (`"GoldSrcServerExt_GameDllProxyHost_001"`), deriving from `::IBaseInterface`, allowing game-DLL proxy loaders such as Metamod to register the real mod DLL handle and path without legacy PE/ELF export-table patching.
+- `GoldSrcExt/server_physics_ext.h` — `IGoldSrcServerPhysicsExt` (`"GoldSrcServerExt_Physics_001"`), deriving from `::IBaseInterface`, providing whole-function physics/push/movevars hook chains, precached model & frametime queries, and `TestEntityPositionEx` without exposing private `areanode_t` layouts.
 - `GoldSrcExt/svencoop/server/angelscript_ext.h` — `goldsrcext::svencoop::ISvenCoopAngelScriptExt` (`"SvenCoopServerExt_AngelScript_001"`), deriving from `::IBaseInterface`, exposing Sven Co-op server AngelScript lifecycle callbacks, API registration, hook/callable dispatch, and container helpers without private symbol scanning or `asSFuncPtr` layout coupling.
+- `GoldSrcExt/svencoop/server/playermove_ext.h` — `goldsrcext::svencoop::ISvenCoopPlayerMoveExt` (`"SvenCoopServerExt_PlayerMove_001"`), deriving from `::IBaseInterface`, providing whole-function `PlayStepSound` and `PM_PlaySoundFX_SERVER` hooks without private `CPlayerMove` member offsets.
 
 ## ABI & Portability Guarantees
 

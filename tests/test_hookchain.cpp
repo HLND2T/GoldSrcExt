@@ -1,8 +1,11 @@
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/hook_chain_host.h>
+#include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
+#include <GoldSrcExt/svencoop/server/playermove_ext.h>
 
+#include <cstddef>
 #include <iostream>
 #include <string>
 #include <type_traits>
@@ -720,6 +723,169 @@ int TestDownloadExtAbiAndBaseInterface()
     CHECK(asPtr->IsDocInitialized());
     CHECK(docCalls == 1);
     CHECK(asPtr->RegisterDocInitCallback(docCb, &docCalls) == kInvalidHookHandle);
+
+    // IGoldSrcServerPhysicsExt ABI / POD / single-inheritance base check
+    using goldsrcext::GoldSrcTrace;
+    using goldsrcext::IGoldSrcServerPhysicsExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcServerPhysicsExt>,
+                  "IGoldSrcServerPhysicsExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcServerPhysicsExt>,
+                  "IGoldSrcServerPhysicsExt must be a pure virtual interface");
+    static_assert(std::is_standard_layout_v<GoldSrcTrace>,
+                  "GoldSrcTrace must be standard layout");
+    static_assert(std::is_trivially_copyable_v<GoldSrcTrace>,
+                  "GoldSrcTrace must be trivially copyable");
+    static_assert(offsetof(GoldSrcTrace, ent) == 48,
+                  "GoldSrcTrace::ent must sit at offset 48 on both 32-bit and 64-bit");
+    static_assert(sizeof(GoldSrcTrace) == (sizeof(void*) == 8 ? 64 : 56),
+                  "GoldSrcTrace size must match HLSDK trace_t");
+
+    CHECK(std::string(goldsrcext::kGoldSrcServerPhysicsExtInterfaceName) == "GoldSrcServerExt_Physics_001");
+
+    class CMockServerPhysicsExt final : public IGoldSrcServerPhysicsExt
+    {
+    public:
+        HookHandle RegisterPhysicsHook(goldsrcext::HookCallbackFn<void, double> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_physics.Register(cb, ud, alt);
+        }
+        bool UnregisterPhysicsHook(HookHandle h) noexcept override { return m_physics.Unregister(h); }
+
+        HookHandle RegisterPushEntityHook(goldsrcext::HookCallbackFn<void, edict_s*, const float*, GoldSrcTrace*> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_pushEntity.Register(cb, ud, alt);
+        }
+        bool UnregisterPushEntityHook(HookHandle h) noexcept override { return m_pushEntity.Unregister(h); }
+
+        HookHandle RegisterPushMoveHook(goldsrcext::HookCallbackFn<void, edict_s*, float> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_pushMove.Register(cb, ud, alt);
+        }
+        bool UnregisterPushMoveHook(HookHandle h) noexcept override { return m_pushMove.Unregister(h); }
+
+        HookHandle RegisterPushRotateHook(goldsrcext::HookCallbackFn<int, edict_s*, float> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_pushRotate.Register(cb, ud, alt);
+        }
+        bool UnregisterPushRotateHook(HookHandle h) noexcept override { return m_pushRotate.Unregister(h); }
+
+        HookHandle RegisterWriteMovevarsHook(goldsrcext::HookCallbackFn<void, void*, movevars_s*> cb, void* ud, std::int32_t alt) noexcept override
+        {
+            return m_writeMovevars.Register(cb, ud, alt);
+        }
+        bool UnregisterWriteMovevarsHook(HookHandle h) noexcept override { return m_writeMovevars.Unregister(h); }
+
+        int         GetBuildNumber() const noexcept override { return 10991; }
+        double      GetHostFrametime() const noexcept override { return 0.01; }
+        int         GetMaxPrecachedModels() const noexcept override { return 8192; }
+        model_s*    GetPrecachedModelByIndex(int) const noexcept override { return nullptr; }
+        movevars_s* GetServerMoveVars() noexcept override { return nullptr; }
+
+        void PushEntity(edict_s* ent, const float push[3], GoldSrcTrace* outTrace) noexcept override
+        {
+            m_pushEntity.InvokeWithOriginal(
+                [](edict_s*, const float*, GoldSrcTrace* tr)
+                {
+                    if (tr)
+                        tr->fraction = 0.5f;
+                },
+                ent, push, outTrace);
+        }
+
+        edict_s* TestEntityPositionEx(edict_s* ent) noexcept override { return ent; }
+
+        void TriggerPhysics(double dt) noexcept { m_physics.Invoke(dt); }
+
+    private:
+        CHookChainHost<void, double>                               m_physics;
+        CHookChainHost<void, edict_s*, const float*, GoldSrcTrace*> m_pushEntity;
+        CHookChainHost<void, edict_s*, float>                      m_pushMove;
+        CHookChainHost<int, edict_s*, float>                       m_pushRotate;
+        CHookChainHost<void, void*, movevars_s*>                   m_writeMovevars;
+    };
+
+    CMockServerPhysicsExt     physMock;
+    ::IBaseInterface*         physBase = &physMock;
+    IGoldSrcServerPhysicsExt* physPtr  = static_cast<IGoldSrcServerPhysicsExt*>(physBase);
+    CHECK(static_cast<void*>(physBase) == static_cast<void*>(physPtr));
+    CHECK(physPtr->GetBuildNumber() == 10991);
+    CHECK(physPtr->GetMaxPrecachedModels() == 8192);
+
+    int              physCalls = 0;
+    const HookHandle physH     = physPtr->RegisterPhysicsHook(
+        [](IHookChain<void, double>* chain, void* ud, double dt) noexcept
+        {
+            ++(*static_cast<int*>(ud));
+            chain->CallNext(dt);
+        },
+        &physCalls);
+    CHECK(physH != kInvalidHookHandle);
+    physMock.TriggerPhysics(0.016);
+    CHECK(physCalls == 1);
+    CHECK(physPtr->UnregisterPhysicsHook(physH));
+
+    GoldSrcTrace trace{};
+    const float  pushVec[3] = {1.0f, 2.0f, 3.0f};
+    physPtr->PushEntity(nullptr, pushVec, &trace);
+    CHECK(trace.fraction == 0.5f);
+
+    // ISvenCoopPlayerMoveExt ABI / single-inheritance base check
+    using goldsrcext::svencoop::ISvenCoopPlayerMoveExt;
+    static_assert(std::is_base_of_v<::IBaseInterface, ISvenCoopPlayerMoveExt>,
+                  "ISvenCoopPlayerMoveExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<ISvenCoopPlayerMoveExt>,
+                  "ISvenCoopPlayerMoveExt must be a pure virtual interface");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopPlayerMoveExtInterfaceName) == "SvenCoopServerExt_PlayerMove_001");
+
+    class CMockPlayerMoveExt final : public ISvenCoopPlayerMoveExt
+    {
+    public:
+        HookHandle RegisterPlayStepSoundHook(
+            goldsrcext::HookCallbackFn<void, playermove_s*, int, float, bool> cb,
+            void*                                                             ud,
+            std::int32_t                                                      alt) noexcept override
+        {
+            return m_step.Register(cb, ud, alt);
+        }
+        bool UnregisterPlayStepSoundHook(HookHandle h) noexcept override { return m_step.Unregister(h); }
+
+        HookHandle RegisterPlaySoundFXHook(
+            goldsrcext::HookCallbackFn<void, int, float*, int, const char*, float, float, int, int> cb,
+            void*                                                                                   ud,
+            std::int32_t                                                                            alt) noexcept override
+        {
+            return m_fx.Register(cb, ud, alt);
+        }
+        bool UnregisterPlaySoundFXHook(HookHandle h) noexcept override { return m_fx.Unregister(h); }
+
+        void TriggerStep(playermove_s* pm, int stepType, float vol, bool isJump) noexcept
+        {
+            m_step.Invoke(pm, stepType, vol, isJump);
+        }
+
+    private:
+        CHookChainHost<void, playermove_s*, int, float, bool>                       m_step;
+        CHookChainHost<void, int, float*, int, const char*, float, float, int, int> m_fx;
+    };
+
+    CMockPlayerMoveExt      pmMock;
+    ::IBaseInterface*       pmBase = &pmMock;
+    ISvenCoopPlayerMoveExt* pmPtr  = static_cast<ISvenCoopPlayerMoveExt*>(pmBase);
+    CHECK(static_cast<void*>(pmBase) == static_cast<void*>(pmPtr));
+
+    int              stepCalls = 0;
+    const HookHandle stepH     = pmPtr->RegisterPlayStepSoundHook(
+        [](IHookChain<void, playermove_s*, int, float, bool>* chain, void* ud, playermove_s* pm, int stepType, float vol, bool isJump) noexcept
+        {
+            ++(*static_cast<int*>(ud));
+            chain->CallNext(pm, stepType, vol, isJump);
+        },
+        &stepCalls);
+    CHECK(stepH != kInvalidHookHandle);
+    pmMock.TriggerStep(nullptr, 1, 0.5f, false);
+    CHECK(stepCalls == 1);
+    CHECK(pmPtr->UnregisterPlayStepSoundHook(stepH));
 
     return 0;
 }
