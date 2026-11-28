@@ -301,6 +301,31 @@ public:
     virtual bool           DictIterGetValue(const ASDictIteratorStorage* iter, void* outVal, int typeId) noexcept         = 0;
     virtual const CString* DictIterGetKey(const ASDictIteratorStorage* iter) noexcept                                     = 0;
     virtual void           DictIterIncrement(ASDictIteratorStorage* iter) noexcept                                        = 0;
+
+    // -------------------------------------------------------------------------
+    // Map script lifecycle hook chains (around CASServerManager::OnMap*)
+    // -------------------------------------------------------------------------
+
+    virtual HookHandle RegisterMapInitHook(
+        HookCallbackFn<bool> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterMapInitHook(HookHandle /*handle*/) noexcept { return false; }
+
+    virtual HookHandle RegisterMapActivateHook(
+        HookCallbackFn<bool> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterMapActivateHook(HookHandle /*handle*/) noexcept { return false; }
+
+    virtual HookHandle RegisterMapStartHook(
+        HookCallbackFn<bool> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterMapStartHook(HookHandle /*handle*/) noexcept { return false; }
 };
 
 } // namespace svencoop

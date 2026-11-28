@@ -20,11 +20,36 @@ inline constexpr const char* kSvenCoopEntityHooksExtInterfaceName = "SvenCoopSer
 // Identifies which entity class's TraceAttack implementation is being invoked.
 enum class EntityTraceAttackKind : std::int32_t
 {
+    kBaseMonster   = 0,
+    kApache        = 1,
+    kOsprey        = 2,
+    kTurret        = 3,
+    kBreakable     = 4,
+    kPlayer        = 5,
+    kGargantua     = 6,
+    kZombie        = 7,
+    kZombieBarney  = 8,
+    kZombieSoldier = 9,
+};
+
+// Identifies which monster class's TakeDamage implementation is being invoked.
+enum class MonsterTakeDamageKind : std::int32_t
+{
     kBaseMonster = 0,
     kApache      = 1,
-    kOsprey      = 2,
-    kTurret      = 3,
-    kBreakable   = 4,
+    kTurret      = 2,
+    kSentry      = 3,
+    kGargantua   = 4,
+    kBabyGarg    = 5,
+    kBigMomma    = 6,
+};
+
+// Identifies which monster class's GetScheduleOfType implementation is being invoked.
+enum class MonsterScheduleKind : std::int32_t
+{
+    kBaseMonster = 0,
+    kRoboGrunt   = 1,
+    kBarney      = 2,
 };
 
 // Sven Co-op server-side entity combat, relationship, and weapon hook extension interface.
@@ -104,6 +129,40 @@ public:
         std::int32_t                      altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterGrappleGetMonsterTypeHook(HookHandle handle) noexcept = 0;
+
+    // Hook around monster TakeDamage(pevInflictor, pevAttacker, flDamage, bitsDamageType).
+    virtual HookHandle RegisterMonsterTakeDamageHook(
+        HookCallbackFn<int, MonsterTakeDamageKind, void*, edict_s*, entvars_s*, entvars_s*, float, int> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterMonsterTakeDamageHook(HookHandle /*handle*/) noexcept { return false; }
+
+    // Hook around CBaseEntity::FireBullets(...).
+    // `vecSrc`, `vecDirShooting`, and `vecSpread` each point to 3 floats.
+    virtual HookHandle RegisterFireBulletsHook(
+        HookCallbackFn<void, void*, edict_s*, std::uint32_t, const float*, const float*, const float*, float, int, int, int, entvars_s*, int> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterFireBulletsHook(HookHandle /*handle*/) noexcept { return false; }
+
+    // Hook around GetScheduleOfType(int scheduleType) on monsters.
+    // Returns opaque Schedule_t*.
+    virtual HookHandle RegisterMonsterGetScheduleOfTypeHook(
+        HookCallbackFn<void*, MonsterScheduleKind, void*, edict_s*, int> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterMonsterGetScheduleOfTypeHook(HookHandle /*handle*/) noexcept { return false; }
+
+    // Hook around CPlayerAmmo::AddAmmo(CBaseEntity* other).
+    virtual HookHandle RegisterPlayerAmmoAddHook(
+        HookCallbackFn<bool, void*, edict_s*, void*, edict_s*> /*callback*/,
+        void* /*userData*/,
+        std::int32_t /*altitude*/ = kAltitudeNormal) noexcept { return kInvalidHookHandle; }
+
+    virtual bool UnregisterPlayerAmmoAddHook(HookHandle /*handle*/) noexcept { return false; }
 };
 
 } // namespace svencoop

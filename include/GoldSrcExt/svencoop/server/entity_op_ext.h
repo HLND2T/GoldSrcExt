@@ -43,6 +43,26 @@ public:
     virtual bool IsRevivable(const edict_s* entity) const noexcept            = 0;
     virtual void BeginRevive(edict_s* entity, float timeUntilRevive) noexcept = 0;
     virtual void EndRevive(edict_s* entity, float timeUntilRevive) noexcept   = 0;
+
+    // Combat, visibility, and ammo operations (safe on nullptr / freed edicts).
+    virtual bool IsMonster(const edict_s* /*entity*/) const noexcept { return false; }
+    virtual int  Classify(const edict_s* /*entity*/) const noexcept { return 0; }
+    virtual bool BodyTarget(const edict_s* /*entity*/, const float /*posSrc*/[3], float /*outTarget*/[3]) const noexcept { return false; }
+    virtual int  IRelationship(const edict_s* /*entity*/, const edict_s* /*other*/, bool /*ignoreNoTarget*/) const noexcept { return 0; }
+    virtual bool FVisible(const edict_s* /*entity*/, const edict_s* /*other*/, bool /*ignoreGlass*/) const noexcept { return false; }
+    virtual bool IsFacing(const edict_s* /*entity*/, const entvars_s* /*pevOther*/, float /*tolerance*/) const noexcept { return false; }
+    virtual int  GiveAmmo(edict_s* /*entity*/, int /*amount*/, const char* /*name*/, int /*maxCarry*/, bool /*fromWeapon*/) noexcept { return -1; }
+
+    // CBaseMonster property accessors (return neutral values / no-op on non-monsters).
+    virtual const char* GetMonsterFormattedName(const edict_s* /*monster*/) const noexcept { return ""; }
+    virtual edict_s*    GetMonsterEnemy(const edict_s* /*monster*/) const noexcept { return nullptr; }
+    virtual void        SetMonsterEnemy(edict_s* /*monster*/, edict_s* /*enemy*/) noexcept {}
+    virtual float       GetMonsterFieldOfView(const edict_s* /*monster*/) const noexcept { return 0.0f; }
+    virtual void        SetMonsterFieldOfView(edict_s* /*monster*/, float /*fov*/) noexcept {}
+    virtual float       GetMonsterDistTooFar(const edict_s* /*monster*/) const noexcept { return 0.0f; }
+    virtual void        SetMonsterDistTooFar(edict_s* /*monster*/, float /*dist*/) noexcept {}
+    virtual float       GetMonsterDistLook(const edict_s* /*monster*/) const noexcept { return 0.0f; }
+    virtual void        SetMonsterDistLook(edict_s* /*monster*/, float /*dist*/) noexcept {}
 };
 
 } // namespace svencoop
