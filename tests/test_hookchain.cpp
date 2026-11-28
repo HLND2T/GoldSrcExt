@@ -1,9 +1,11 @@
 #include <GoldSrcExt/download_ext.h>
+#include <GoldSrcExt/entity_op_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/hook_chain_host.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
 #include <GoldSrcExt/svencoop/server/entity_hooks_ext.h>
+#include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
 
 #include <cstddef>
@@ -1000,6 +1002,159 @@ int TestDownloadExtAbiAndBaseInterface()
     CHECK(ehPtr->UnregisterEntityRelationshipHook(relH));
     CHECK(ehMock.TriggerRelationship(nullptr, nullptr, false) == 1);
     CHECK(ehMock.TriggerPlayerTakeHealth(nullptr, 25.0f, 0, 100));
+
+    // Verify IGoldSrcEntityOpExt and ISvenCoopEntityOpExt single-inheritance ABI.
+    using goldsrcext::IGoldSrcEntityOpExt;
+    using goldsrcext::svencoop::ISvenCoopEntityOpExt;
+
+    static_assert(std::is_base_of<::IBaseInterface, IGoldSrcEntityOpExt>::value,
+                  "IGoldSrcEntityOpExt must derive from ::IBaseInterface");
+    static_assert(std::is_base_of<IGoldSrcEntityOpExt, ISvenCoopEntityOpExt>::value,
+                  "ISvenCoopEntityOpExt must single-inherit from IGoldSrcEntityOpExt");
+    static_assert(std::is_abstract<IGoldSrcEntityOpExt>::value,
+                  "IGoldSrcEntityOpExt must be a pure virtual interface");
+    static_assert(std::is_abstract<ISvenCoopEntityOpExt>::value,
+                  "ISvenCoopEntityOpExt must be a pure virtual interface");
+
+    class CMockSvenEntityOpExt final : public ISvenCoopEntityOpExt
+    {
+    public:
+        edict_s* PrivateDataToEdict(const void* privateData) const noexcept override
+        {
+            return privateData ? fakeEdict : nullptr;
+        }
+        bool IsPlayer(const edict_s* entity) const noexcept override { return entity != nullptr && isPlayer; }
+        bool IsAlive(const edict_s* entity) const noexcept override { return entity != nullptr && isAlive; }
+        void Precache(edict_s* entity) noexcept override
+        {
+            if (entity)
+                ++precacheCalls;
+        }
+        void TraceAttack(edict_s* entity, entvars_s*, float damage, const float* direction, void* traceResult, int bits) noexcept override
+        {
+            if (!entity || !traceResult)
+                return;
+            lastTraceDamage = damage;
+            lastTraceBits   = bits;
+            if (direction)
+            {
+                lastTraceDir[0] = direction[0];
+                lastTraceDir[1] = direction[1];
+                lastTraceDir[2] = direction[2];
+            }
+        }
+        int TakeDamage(edict_s* entity, entvars_s*, entvars_s*, float damage, int) noexcept override
+        {
+            if (!entity)
+                return 0;
+            lastDamage = damage;
+            return damage > 0.0f ? 1 : 0;
+        }
+        bool TakeHealth(edict_s* entity, float health, int bits) noexcept override
+        {
+            return TakeHealthCap(entity, health, bits, 0);
+        }
+        void Killed(edict_s* entity, entvars_s*, int gib) noexcept override
+        {
+            if (entity)
+                lastGib = gib;
+        }
+        edict_s* Respawn(edict_s* entity) noexcept override { return entity; }
+        void     Use(edict_s* entity, edict_s*, edict_s*, int useType, float value) noexcept override
+        {
+            if (entity)
+            {
+                lastUseType  = useType;
+                lastUseValue = value;
+            }
+        }
+        bool TakeHealthCap(edict_s* entity, float health, int, int healthCap) noexcept override
+        {
+            if (!entity)
+                return false;
+            lastHealth    = health;
+            lastHealthCap = healthCap;
+            return health > 0.0f;
+        }
+        bool TakeArmor(edict_s* entity, float armor, int, int armorCap) noexcept override
+        {
+            if (!entity)
+                return false;
+            lastArmor    = armor;
+            lastArmorCap = armorCap;
+            return armor > 0.0f;
+        }
+        bool IsRevivable(const edict_s* entity) const noexcept override { return entity != nullptr && revivable; }
+        void BeginRevive(edict_s* entity, float timeUntilRevive) noexcept override
+        {
+            if (entity)
+                lastReviveTime = timeUntilRevive;
+        }
+        void EndRevive(edict_s* entity, float timeUntilRevive) noexcept override
+        {
+            if (entity)
+                lastEndReviveTime = timeUntilRevive;
+        }
+
+        edict_s* fakeEdict         = reinterpret_cast<edict_s*>(static_cast<std::uintptr_t>(0x1000));
+        bool     isPlayer          = true;
+        bool     isAlive           = true;
+        bool     revivable         = true;
+        int      precacheCalls     = 0;
+        float    lastTraceDamage   = 0.0f;
+        int      lastTraceBits     = 0;
+        float    lastTraceDir[3]   = {0.0f, 0.0f, 0.0f};
+        float    lastDamage        = 0.0f;
+        float    lastHealth        = 0.0f;
+        int      lastHealthCap     = -1;
+        float    lastArmor         = 0.0f;
+        int      lastArmorCap      = -1;
+        int      lastGib           = -1;
+        int      lastUseType       = -1;
+        float    lastUseValue      = 0.0f;
+        float    lastReviveTime    = -1.0f;
+        float    lastEndReviveTime = -1.0f;
+    };
+
+    CMockSvenEntityOpExt  opMock;
+    ::IBaseInterface*     opRoot = &opMock;
+    IGoldSrcEntityOpExt*  opBase = static_cast<IGoldSrcEntityOpExt*>(opRoot);
+    ISvenCoopEntityOpExt* opSven = static_cast<ISvenCoopEntityOpExt*>(opRoot);
+    CHECK(static_cast<void*>(opRoot) == static_cast<void*>(opBase));
+    CHECK(static_cast<void*>(opBase) == static_cast<void*>(opSven));
+    CHECK(std::string(goldsrcext::kGoldSrcEntityOpExtInterfaceName) == "GoldSrcServerExt_EntityOp_001");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityOpExtInterfaceName) == "SvenCoopServerExt_EntityOp_001");
+
+    edict_s* const fakeEnt = opMock.fakeEdict;
+    CHECK(opBase->PrivateDataToEdict(nullptr) == nullptr);
+    CHECK(opBase->PrivateDataToEdict(&opMock) == fakeEnt);
+    CHECK(opBase->IsPlayer(fakeEnt));
+    CHECK(opBase->IsAlive(fakeEnt));
+    opBase->Precache(fakeEnt);
+    CHECK(opMock.precacheCalls == 1);
+    const float traceDir[3] = {1.0f, 0.0f, -1.0f};
+    int         fakeTrace   = 0;
+    opBase->TraceAttack(fakeEnt, nullptr, 12.5f, traceDir, &fakeTrace, 4);
+    CHECK(opMock.lastTraceDamage == 12.5f && opMock.lastTraceBits == 4 && opMock.lastTraceDir[0] == 1.0f && opMock.lastTraceDir[2] == -1.0f);
+    CHECK(opBase->TakeDamage(fakeEnt, nullptr, nullptr, 15.0f, 0) == 1);
+    CHECK(opMock.lastDamage == 15.0f);
+    CHECK(opBase->TakeHealth(fakeEnt, 20.0f, 0));
+    CHECK(opMock.lastHealth == 20.0f && opMock.lastHealthCap == 0);
+    opBase->Killed(fakeEnt, nullptr, 2);
+    CHECK(opMock.lastGib == 2);
+    CHECK(opBase->Respawn(fakeEnt) == fakeEnt);
+    opBase->Use(fakeEnt, fakeEnt, fakeEnt, 3, 1.5f);
+    CHECK(opMock.lastUseType == 3 && opMock.lastUseValue == 1.5f);
+
+    CHECK(opSven->TakeHealthCap(fakeEnt, 30.0f, 0, 150));
+    CHECK(opMock.lastHealth == 30.0f && opMock.lastHealthCap == 150);
+    CHECK(opSven->TakeArmor(fakeEnt, 50.0f, 0, 100));
+    CHECK(opMock.lastArmor == 50.0f && opMock.lastArmorCap == 100);
+    CHECK(opSven->IsRevivable(fakeEnt));
+    opSven->BeginRevive(fakeEnt, 2.5f);
+    CHECK(opMock.lastReviveTime == 2.5f);
+    opSven->EndRevive(fakeEnt, 0.5f);
+    CHECK(opMock.lastEndReviveTime == 0.5f);
 
     return 0;
 }
