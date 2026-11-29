@@ -4,6 +4,7 @@
 #include <GoldSrcExt/hook_chain_host.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
+#include <GoldSrcExt/svencoop/server/angelscript_module_ext.h>
 #include <GoldSrcExt/svencoop/server/entity_hooks_ext.h>
 #include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
@@ -750,6 +751,117 @@ int TestDownloadExtAbiAndBaseInterface()
     CHECK(asPtr->IsDocInitialized());
     CHECK(docCalls == 1);
     CHECK(asPtr->RegisterDocInitCallback(docCb, &docCalls) == kInvalidHookHandle);
+
+    // ISvenCoopAngelScriptModuleExt ABI / single-inheritance base check
+    using goldsrcext::svencoop::ASModuleDiscardCallbackFn;
+    using goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, ISvenCoopAngelScriptModuleExt>,
+                  "ISvenCoopAngelScriptModuleExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<ISvenCoopAngelScriptModuleExt>,
+                  "ISvenCoopAngelScriptModuleExt must be a pure virtual interface");
+
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptModuleExtInterfaceName) == "SvenCoopServerExt_AngelScriptModule_001");
+
+    class CMockSvenCoopASModuleExt final : public ISvenCoopAngelScriptModuleExt
+    {
+    public:
+        struct Entry
+        {
+            ASModuleDiscardCallbackFn cb;
+            void*                     ud;
+            std::int32_t              alt;
+            HookHandle                handle;
+        };
+
+        HookHandle RegisterModuleDiscardCallback(ASModuleDiscardCallbackFn cb, void* ud, std::int32_t alt) noexcept override
+        {
+            if (!cb)
+                return kInvalidHookHandle;
+            auto it = m_entries.begin();
+            while (it != m_entries.end() && it->alt >= alt)
+                ++it;
+            const HookHandle handle = ++m_nextHandle;
+            m_entries.insert(it, Entry{cb, ud, alt, handle});
+            return handle;
+        }
+
+        bool UnregisterModuleDiscardCallback(HookHandle h) noexcept override
+        {
+            for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
+            {
+                if (it->handle == h)
+                {
+                    m_entries.erase(it);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Snapshot handles so callbacks may unregister during dispatch; skip removed ones.
+        void FireDiscard(CASModule* module, asIScriptModule* scriptModule)
+        {
+            std::vector<HookHandle> order;
+            for (const Entry& e : m_entries)
+                order.push_back(e.handle);
+            for (HookHandle h : order)
+            {
+                for (const Entry& e : m_entries)
+                {
+                    if (e.handle == h)
+                    {
+                        e.cb(module, scriptModule, e.ud);
+                        break;
+                    }
+                }
+            }
+        }
+
+        std::vector<Entry> m_entries;
+        HookHandle         m_nextHandle = kInvalidHookHandle;
+    };
+
+    struct DiscardTrace
+    {
+        std::vector<std::string>*      log          = nullptr;
+        const char*                    name         = nullptr;
+        ISvenCoopAngelScriptModuleExt* ext          = nullptr;
+        HookHandle                     unregisterMe = kInvalidHookHandle;
+    };
+
+    CMockSvenCoopASModuleExt asModMock;
+    ::IBaseInterface*        asModBase = &asModMock;
+    auto*                    asModPtr  = static_cast<ISvenCoopAngelScriptModuleExt*>(asModBase);
+    CHECK(static_cast<void*>(asModBase) == static_cast<void*>(asModPtr));
+    CHECK(asModPtr->RegisterModuleDiscardCallback(nullptr, nullptr) == kInvalidHookHandle);
+
+    std::vector<std::string> discardLog;
+    auto discardCb = [](CASModule*, asIScriptModule*, void* ud) noexcept {
+        auto* trace = static_cast<DiscardTrace*>(ud);
+        trace->log->push_back(trace->name);
+        if (trace->unregisterMe != kInvalidHookHandle)
+            trace->ext->UnregisterModuleDiscardCallback(trace->unregisterMe);
+    };
+    DiscardTrace     discardHigh{&discardLog, "high", asModPtr};
+    DiscardTrace     discardNormal{&discardLog, "normal", asModPtr};
+    DiscardTrace     discardLow{&discardLog, "low", asModPtr};
+    const HookHandle discardNormalHandle = asModPtr->RegisterModuleDiscardCallback(discardCb, &discardNormal);
+    const HookHandle discardLowHandle    = asModPtr->RegisterModuleDiscardCallback(discardCb, &discardLow, kAltitudeLow);
+    const HookHandle discardHighHandle   = asModPtr->RegisterModuleDiscardCallback(discardCb, &discardHigh, kAltitudeHigh);
+    CHECK(discardNormalHandle != kInvalidHookHandle);
+    CHECK(discardLowHandle != kInvalidHookHandle);
+    CHECK(discardHighHandle != kInvalidHookHandle);
+
+    // The high-altitude callback unregisters the low one mid-dispatch: it must be skipped.
+    discardHigh.unregisterMe = discardLowHandle;
+    asModMock.FireDiscard(nullptr, nullptr);
+    CHECK(discardLog.size() == 2);
+    CHECK(discardLog[0] == "high");
+    CHECK(discardLog[1] == "normal");
+    CHECK(!asModPtr->UnregisterModuleDiscardCallback(discardLowHandle));
+    CHECK(asModPtr->UnregisterModuleDiscardCallback(discardHighHandle));
+    CHECK(asModPtr->UnregisterModuleDiscardCallback(discardNormalHandle));
 
     // IGoldSrcServerPhysicsExt ABI / POD / single-inheritance base check
     using goldsrcext::GoldSrcTrace;
