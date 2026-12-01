@@ -1,8 +1,13 @@
+#include <GoldSrcExt/base_ui_ext.h>
+#include <GoldSrcExt/client_vgui_ext.h>
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/entity_op_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
+#include <GoldSrcExt/game_ui_ext.h>
 #include <GoldSrcExt/hook_chain_host.h>
+#include <GoldSrcExt/input_capture_ext.h>
 #include <GoldSrcExt/plugin.h>
+#include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_module_ext.h>
@@ -1574,6 +1579,76 @@ int TestPluginContract()
     return 0;
 }
 
+int TestClientUIContracts()
+{
+    using goldsrcext::IGoldSrcBaseUIExt;
+    using goldsrcext::IGoldSrcClientVGUIExt;
+    using goldsrcext::IGoldSrcGameUIExt;
+    using goldsrcext::IGoldSrcInputCaptureExt;
+    using goldsrcext::IGoldSrcRenderSessionExt;
+    using goldsrcext::RenderSessionEvent;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcBaseUIExt>,
+                  "IGoldSrcBaseUIExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcBaseUIExt>,
+                  "IGoldSrcBaseUIExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcGameUIExt>,
+                  "IGoldSrcGameUIExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcGameUIExt>,
+                  "IGoldSrcGameUIExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcClientVGUIExt>,
+                  "IGoldSrcClientVGUIExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcClientVGUIExt>,
+                  "IGoldSrcClientVGUIExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcInputCaptureExt>,
+                  "IGoldSrcInputCaptureExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcInputCaptureExt>,
+                  "IGoldSrcInputCaptureExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcRenderSessionExt>,
+                  "IGoldSrcRenderSessionExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcRenderSessionExt>,
+                  "IGoldSrcRenderSessionExt must be a pure virtual interface");
+    static_assert(sizeof(goldsrcext::InputCaptureHandle) == sizeof(std::uint64_t),
+                  "InputCaptureHandle must be a 64-bit value");
+    static_assert(goldsrcext::kInputCaptureAll == (goldsrcext::kInputCaptureMouse | goldsrcext::kInputCaptureKeyboard),
+                  "kInputCaptureAll must name every capture flag");
+    static_assert(sizeof(RenderSessionEvent) == sizeof(std::int32_t),
+                  "RenderSessionEvent must be a 32-bit value");
+
+    // A Key_Event hook keeps a key from the game by reporting it handled without the original.
+    struct KeyState
+    {
+        int blockedKey = 0;
+        int seenKeys   = 0;
+    };
+
+    CHookChainHost<int, int, int, const char*> keyEvent(
+        [](int, int, const char*) -> int
+        {
+            return 0;
+        });
+
+    KeyState state{'w', 0};
+
+    const HookHandle handle = keyEvent.Register(
+        [](IHookChain<int, int, int, const char*>* chain, void* userData, int down, int keynum, const char* binding) noexcept -> int
+        {
+            auto* s = static_cast<KeyState*>(userData);
+            ++s->seenKeys;
+            if (keynum == s->blockedKey)
+                return 1;
+            return chain->CallNext(down, keynum, binding);
+        },
+        &state);
+
+    CHECK(handle != kInvalidHookHandle);
+    CHECK(keyEvent.Invoke(1, 'w', "+forward") == 1);
+    CHECK(keyEvent.Invoke(1, 'a', "+moveleft") == 0);
+    CHECK(state.seenKeys == 2);
+
+    return 0;
+}
+
 } // namespace
 
 int main()
@@ -1591,6 +1666,8 @@ int main()
     if (TestDownloadExtAbiAndBaseInterface() != 0)
         return 1;
     if (TestPluginContract() != 0)
+        return 1;
+    if (TestClientUIContracts() != 0)
         return 1;
 
     std::cout << "All GoldSrcExt tests passed.\n";
