@@ -1621,6 +1621,8 @@ int TestClientUIContracts()
     static_assert(sizeof(RenderSessionEvent) == sizeof(std::int32_t),
                   "RenderSessionEvent must be a 32-bit value");
 
+    CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
+
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
     {
