@@ -1581,6 +1581,64 @@ int TestPluginContract()
     return 0;
 }
 
+// HUD_TempEntUpdate's hook passes the engine's functions through the chain: arguments of function pointer type reach
+// the original unchanged, and a hook may replace one.
+using TempEntAddFn   = int (*)(cl_entity_s*);
+using TempEntSoundFn = void (*)(tempent_s*, float);
+
+int g_tempEntAdds = 0;
+
+int CountTempEntAdd(cl_entity_s* /*entity*/)
+{
+    return ++g_tempEntAdds;
+}
+
+int ReplacementTempEntAdd(cl_entity_s* /*entity*/)
+{
+    return -1;
+}
+
+void IgnoreTempEntSound(tempent_s* /*tempEntity*/, float /*damp*/)
+{
+}
+
+void TempEntUpdateOriginal(double /*frametime*/, double /*clientTime*/, double /*gravity*/, tempent_s** /*ppFree*/, tempent_s** /*ppActive*/, TempEntAddFn pfnAdd, TempEntSoundFn /*pfnSound*/)
+{
+    pfnAdd(nullptr);
+}
+
+void ReplaceTempEntAddCallback(IHookChain<void, double, double, double, tempent_s**, tempent_s**, TempEntAddFn, TempEntSoundFn>* chain,
+                               void* /*userData*/,
+                               double         frametime,
+                               double         clientTime,
+                               double         gravity,
+                               tempent_s**    ppFree,
+                               tempent_s**    ppActive,
+                               TempEntAddFn   pfnAdd,
+                               TempEntSoundFn pfnSound) noexcept
+{
+    chain->CallNext(frametime, clientTime, gravity, ppFree, ppActive, pfnAdd == &CountTempEntAdd ? &ReplacementTempEntAdd : pfnAdd, pfnSound);
+}
+
+int TestFunctionPointerArguments()
+{
+    CHookChainHost<void, double, double, double, tempent_s**, tempent_s**, TempEntAddFn, TempEntSoundFn> host;
+
+    host.InvokeWithOriginal(&TempEntUpdateOriginal, 0.0, 0.0, 0.0, nullptr, nullptr, &CountTempEntAdd, &IgnoreTempEntSound);
+    CHECK(g_tempEntAdds == 1);
+
+    const HookHandle handle = host.Register(&ReplaceTempEntAddCallback, nullptr);
+    CHECK(handle != kInvalidHookHandle);
+
+    host.InvokeWithOriginal(&TempEntUpdateOriginal, 0.0, 0.0, 0.0, nullptr, nullptr, &CountTempEntAdd, &IgnoreTempEntSound);
+    CHECK(g_tempEntAdds == 1);
+
+    CHECK(host.Unregister(handle));
+    host.InvokeWithOriginal(&TempEntUpdateOriginal, 0.0, 0.0, 0.0, nullptr, nullptr, &CountTempEntAdd, &IgnoreTempEntSound);
+    CHECK(g_tempEntAdds == 2);
+    return 0;
+}
+
 int TestClientUIContracts()
 {
     using goldsrcext::IGoldSrcBaseUIExt;
@@ -1682,6 +1740,8 @@ int main()
     if (TestPluginContract() != 0)
         return 1;
     if (TestClientUIContracts() != 0)
+        return 1;
+    if (TestFunctionPointerArguments() != 0)
         return 1;
 
     std::cout << "All GoldSrcExt tests passed.\n";

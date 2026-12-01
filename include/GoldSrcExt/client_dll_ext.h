@@ -5,21 +5,27 @@
 
 #include <cstdint>
 
-// Forward declaration matching GoldSrc HLSDK's `typedef struct client_data_s client_data_t;`.
+// Forward declarations of GoldSrc HLSDK types: `client_data_t`, `cl_entity_t`, `ref_params_t`, `TEMPENTITY` and
+// `kbutton_t` are typedefs of these structs.
 struct client_data_s;
+struct cl_entity_s;
+struct ref_params_s;
+struct tempent_s;
+struct kbutton_s;
 
 namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_002";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_003";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).
 //
 // The hooks wrap the engine's call sites, not the client DLL. They run wherever the engine would call the export,
-// whether or not the client DLL exports it; the original then does nothing and returns zero. A dedicated server
-// loads no client DLL, so none of them runs there.
+// whether or not the client DLL exports it; the original then does nothing and returns zero (HUD_Key_Event: one,
+// the engine's default). A dedicated server loads no client DLL, so none of them runs there. The plugins load before
+// the client DLL, so every call is hooked, HUD_Init included.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface(),
 // or synthesized by a plugin's legacy bridge on original 32-bit GoldSrc.
@@ -58,6 +64,133 @@ public:
         std::int32_t                               altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterHudUpdateClientDataHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_Init() call: the client DLL registers its commands, cvars and user message hooks,
+    // once when the engine starts the client, after the client DLL loads.
+    virtual HookHandle RegisterHudInitHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudInitHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_VidInit() call: the client DLL loads its HUD sprites again and resets its HUD,
+    // whenever the client starts a game (connecting to a server, a new map, a demo), after the engine has reset its
+    // sprite list. The engine ignores the result.
+    virtual HookHandle RegisterHudVidInitHook(
+        HookCallbackFn<int> callback,
+        void*               userData,
+        std::int32_t        altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudVidInitHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_Frame(double time) call: once per host frame while the client DLL is loaded, in a
+    // game or not. `time` is the frame's length in seconds (host_frametime).
+    virtual HookHandle RegisterHudFrameHook(
+        HookCallbackFn<void, double> callback,
+        void*                        userData,
+        std::int32_t                 altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudFrameHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding) call: a key event
+    // while keys go to the game, that VGUI2 did not take, before the engine runs the key's binding. The original returns nonzero to let the engine run
+    // the binding, zero when the client DLL took the key; a hook that returns zero without CallNext takes the key from
+    // the client DLL and the binding.
+    virtual HookHandle RegisterHudKeyEventHook(
+        HookCallbackFn<int, int, int, const char*> callback,
+        void*                                      userData,
+        std::int32_t                               altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudKeyEventHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's IN_ActivateMouse() call: the client DLL starts reading the mouse for the view (hides
+    // and centres the cursor), when the game takes the mouse. The engine skips the call, hooks included, while a plugin
+    // holds the mouse capture (input_capture_ext.h).
+    virtual HookHandle RegisterInActivateMouseHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterInActivateMouseHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's IN_DeactivateMouse() call: the client DLL stops reading the mouse for the view, when
+    // the game gives the mouse up (the GameUI or a VGUI2 panel shows, the window loses focus).
+    virtual HookHandle RegisterInDeactivateMouseHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterInDeactivateMouseHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's KB_Find(const char* name) call: the engine looks up one of the client DLL's input
+    // buttons by name ("in_mlook", "in_jlook", "in_graph"). The original returns the button, or null.
+    virtual HookHandle RegisterKbFindHook(
+        HookCallbackFn<kbutton_s*, const char*> callback,
+        void*                                   userData,
+        std::int32_t                            altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterKbFindHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's V_CalcRefdef(ref_params_t* pparams) call: the client DLL computes a view (origin,
+    // angles, view model) before it is drawn, once per view of a rendered frame in a game (the client DLL asks for
+    // more views through pparams->nextView). Code after CallNext sees the view it is drawn with and may change it.
+    virtual HookHandle RegisterCalcRefdefHook(
+        HookCallbackFn<void, ref_params_s*> callback,
+        void*                               userData,
+        std::int32_t                        altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterCalcRefdefHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_CreateEntities() call: the client DLL adds its own entities to the frame (through
+    // the engine's CL_CreateVisibleEntity), once per rendered frame in a game, after the server's entities.
+    virtual HookHandle RegisterHudCreateEntitiesHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudCreateEntitiesHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_AddEntity(int type, cl_entity_t* ent, const char* modelname) call: whether an entity
+    // is drawn in this frame, for each entity the engine adds (`type` is ET_NORMAL, ET_PLAYER, ET_TEMPENTITY or
+    // ET_BEAM). The original returns nonzero to draw it; a hook that returns zero hides the entity.
+    virtual HookHandle RegisterHudAddEntityHook(
+        HookCallbackFn<int, int, cl_entity_s*, const char*> callback,
+        void*                                               userData,
+        std::int32_t                                        altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudAddEntityHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_TempEntUpdate(...) call: the client DLL moves and expires the temporary entities and
+    // adds the live ones to the frame, once per rendered frame in a game. The arguments are the frame's length, the
+    // client time and the gravity, the engine's lists of free and active temporary entities, and its functions to
+    // add an entity to the frame and to play a temporary entity's sound.
+    virtual HookHandle RegisterHudTempEntUpdateHook(
+        HookCallbackFn<void, double, double, double, tempent_s**, tempent_s**, int (*)(cl_entity_s*), void (*)(tempent_s*, float)>
+                     callback,
+        void*        userData,
+        std::int32_t altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudTempEntUpdateHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_DrawNormalTriangles() call: the client DLL draws opaque geometry with the triangle
+    // API, once per rendered view after the world and the entities. Code after CallNext draws with the same view.
+    virtual HookHandle RegisterHudDrawNormalTrianglesHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudDrawNormalTrianglesHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_DrawTransparentTriangles() call: the client DLL draws translucent geometry with the
+    // triangle API, once per rendered view after the translucent entities. Code after CallNext draws with the same
+    // view. The engine resets the triangle API's render mode after the hooks.
+    virtual HookHandle RegisterHudDrawTransparentTrianglesHook(
+        HookCallbackFn<void> callback,
+        void*                userData,
+        std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudDrawTransparentTrianglesHook(HookHandle handle) noexcept = 0;
 };
 
 } // namespace goldsrcext
