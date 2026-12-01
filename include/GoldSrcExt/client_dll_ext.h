@@ -5,11 +5,14 @@
 
 #include <cstdint>
 
+// Forward declaration matching GoldSrc HLSDK's `typedef struct client_data_s client_data_t;`.
+struct client_data_s;
+
 namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_001";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_002";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).
@@ -43,6 +46,18 @@ public:
         std::int32_t                    altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterHudRedrawHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_UpdateClientData(client_data_t* pcldata, float flTime) call: the client DLL reads
+    // and may change the engine's client data (view angles, origin, fov, weapon bits), once per frame while connected
+    // to a game and once per demo frame that carries client data, before the frame is rendered. `flTime` is the client
+    // time in seconds. The original returns nonzero when the client DLL changed the view angles or the fov, which the
+    // engine then takes over; code after CallNext sees the data as the client DLL left it.
+    virtual HookHandle RegisterHudUpdateClientDataHook(
+        HookCallbackFn<int, client_data_s*, float> callback,
+        void*                                      userData,
+        std::int32_t                               altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudUpdateClientDataHook(HookHandle handle) noexcept = 0;
 };
 
 } // namespace goldsrcext
