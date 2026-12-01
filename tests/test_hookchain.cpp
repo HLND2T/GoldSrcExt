@@ -2,6 +2,7 @@
 #include <GoldSrcExt/entity_op_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/hook_chain_host.h>
+#include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_module_ext.h>
@@ -1433,6 +1434,134 @@ int TestDownloadExtAbiAndBaseInterface()
     return 0;
 }
 
+class CMockPlugin final : public goldsrcext::IGoldSrcPlugin
+{
+public:
+    goldsrcext::PluginLoadResult Load(const goldsrcext::PluginLoadInfo& info) noexcept override
+    {
+        if (!info.hostFactory || !info.name || !info.directory)
+            return goldsrcext::PluginLoadResult::kFailed;
+
+        auto* host = static_cast<goldsrcext::IGoldSrcPluginHost*>(
+            info.hostFactory(goldsrcext::kGoldSrcPluginHostInterfaceName, nullptr));
+        if (!host)
+            return goldsrcext::PluginLoadResult::kFailed;
+        if (host->IsDedicatedServer())
+            return goldsrcext::PluginLoadResult::kDeclined;
+
+        m_loaded = true;
+        return goldsrcext::PluginLoadResult::kLoaded;
+    }
+
+    void Unload() noexcept override
+    {
+        m_loaded = false;
+    }
+
+    bool m_loaded = false;
+};
+
+class CMockPluginHost final : public goldsrcext::IGoldSrcPluginHost
+{
+public:
+    const char* GetBaseDirectory() const noexcept override
+    {
+        return "/games/halflife";
+    }
+
+    const char* GetGameDirectory() const noexcept override
+    {
+        return "valve";
+    }
+
+    bool IsDedicatedServer() const noexcept override
+    {
+        return m_dedicated;
+    }
+
+    goldsrcext::InterfaceFactoryFn GetPluginFactory(const char* name) const noexcept override
+    {
+        return (name && std::string(name) == "Mock") ? m_pluginFactory : nullptr;
+    }
+
+    bool                           m_dedicated     = false;
+    goldsrcext::InterfaceFactoryFn m_pluginFactory = nullptr;
+};
+
+CMockPluginHost g_mockPluginHost;
+
+::IBaseInterface* MockHostFactory(const char* name, int* returnCode)
+{
+    const bool found = name && std::string(name) == goldsrcext::kGoldSrcPluginHostInterfaceName;
+    if (returnCode)
+        *returnCode = found ? 0 : 1;
+    return found ? &g_mockPluginHost : nullptr;
+}
+
+int TestPluginContract()
+{
+    using goldsrcext::IGoldSrcPlugin;
+    using goldsrcext::IGoldSrcPluginHost;
+    using goldsrcext::PluginLoadInfo;
+    using goldsrcext::PluginLoadResult;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcPlugin>,
+                  "IGoldSrcPlugin must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcPlugin>,
+                  "IGoldSrcPlugin must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcPluginHost>,
+                  "IGoldSrcPluginHost must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcPluginHost>,
+                  "IGoldSrcPluginHost must be a pure virtual interface");
+    static_assert(std::is_standard_layout_v<PluginLoadInfo>,
+                  "PluginLoadInfo must be standard layout");
+    static_assert(std::is_trivially_copyable_v<PluginLoadInfo>,
+                  "PluginLoadInfo must be trivially copyable");
+    static_assert(sizeof(PluginLoadInfo) == sizeof(void*) * 3,
+                  "PluginLoadInfo must hold exactly three pointers");
+    static_assert(sizeof(PluginLoadResult) == sizeof(std::int32_t),
+                  "PluginLoadResult must be a 32-bit value");
+
+    CMockPlugin       plugin;
+    ::IBaseInterface* pluginBase = &plugin;
+    auto*             pluginPtr  = static_cast<IGoldSrcPlugin*>(pluginBase);
+    CHECK(static_cast<void*>(pluginBase) == static_cast<void*>(pluginPtr));
+
+    ::IBaseInterface* hostBase = &g_mockPluginHost;
+    auto*             hostPtr  = static_cast<IGoldSrcPluginHost*>(hostBase);
+    CHECK(static_cast<void*>(hostBase) == static_cast<void*>(hostPtr));
+    CHECK(std::string(hostPtr->GetBaseDirectory()) == "/games/halflife");
+    CHECK(std::string(hostPtr->GetGameDirectory()) == "valve");
+    CHECK(hostPtr->GetPluginFactory("Mock") == nullptr);
+    CHECK(hostPtr->GetPluginFactory(nullptr) == nullptr);
+
+    // Incomplete load info is a failure, not a crash.
+    PluginLoadInfo info;
+    CHECK(pluginPtr->Load(info) == PluginLoadResult::kFailed);
+
+    info.hostFactory = &MockHostFactory;
+    info.name        = "Mock";
+    info.directory   = "/games/halflife/hlnd/plugins/Mock";
+
+    // A plugin can decline to run in a host it has no use in.
+    g_mockPluginHost.m_dedicated = true;
+    CHECK(pluginPtr->Load(info) == PluginLoadResult::kDeclined);
+    CHECK(!plugin.m_loaded);
+
+    g_mockPluginHost.m_dedicated = false;
+    CHECK(pluginPtr->Load(info) == PluginLoadResult::kLoaded);
+    CHECK(plugin.m_loaded);
+
+    pluginPtr->Unload();
+    CHECK(!plugin.m_loaded);
+
+    int returnCode = 0;
+    CHECK(MockHostFactory("Unknown_001", &returnCode) == nullptr);
+    CHECK(returnCode != 0);
+
+    return 0;
+}
+
 } // namespace
 
 int main()
@@ -1448,6 +1577,8 @@ int main()
     if (TestReentrancyAndSelfModification() != 0)
         return 1;
     if (TestDownloadExtAbiAndBaseInterface() != 0)
+        return 1;
+    if (TestPluginContract() != 0)
         return 1;
 
     std::cout << "All GoldSrcExt tests passed.\n";
