@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcRenderSessionExtInterfaceName = "GoldSrcClientExt_RenderSession_001";
+inline constexpr const char* kGoldSrcRenderSessionExtInterfaceName = "GoldSrcClientExt_RenderSession_002";
 
 // Lifecycle events of the render session: the renderer's device together with every resource created on it (the
 // GL context on original GoldSrc, the render bridge session on HLND2T).
@@ -57,6 +57,16 @@ public:
 
     // Whether a render session exists now: true after kCreated, false once every kDestroying callback returned.
     virtual bool IsRenderSessionActive() const noexcept = 0;
+
+    // The engine's own renderer interface for the session, for a plugin compiled against the same renderer headers.
+    // `version` (null-terminated) names the renderer interface and its ABI version the plugin was compiled against;
+    // the result is null unless the engine's renderer is exactly that version, so a plugin built against other
+    // headers gets nothing rather than a mismatched interface. On HLND2T the version is the render bridge's
+    // GOLDSRC_RENDER_BRIDGE_INTERFACE_VERSION and the result an IGoldSrcRenderBridge*.
+    // The pointer is valid from kCreated (already inside its callbacks) until every kDestroying callback returned,
+    // and is borrowed: the plugin never destroys it. Null without a session, for a null or unknown version, on a
+    // dedicated server and on engines with no such interface (original GoldSrc).
+    virtual void* QueryRenderBridge(const char* version) const noexcept = 0;
 };
 
 } // namespace goldsrcext
