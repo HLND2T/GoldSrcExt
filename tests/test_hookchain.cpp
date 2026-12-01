@@ -1,6 +1,7 @@
 #include <GoldSrcExt/base_ui_ext.h>
 #include <GoldSrcExt/client_dll_ext.h>
 #include <GoldSrcExt/client_vgui_ext.h>
+#include <GoldSrcExt/command_ext.h>
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/entity_op_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
@@ -1644,6 +1645,7 @@ int TestClientUIContracts()
     using goldsrcext::IGoldSrcBaseUIExt;
     using goldsrcext::IGoldSrcClientDllExt;
     using goldsrcext::IGoldSrcClientVGUIExt;
+    using goldsrcext::IGoldSrcCommandExt;
     using goldsrcext::IGoldSrcGameUIExt;
     using goldsrcext::IGoldSrcInputCaptureExt;
     using goldsrcext::IGoldSrcRenderSessionExt;
@@ -1678,6 +1680,10 @@ int TestClientUIContracts()
                   "IGoldSrcRenderSessionExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcRenderSessionExt>,
                   "IGoldSrcRenderSessionExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcCommandExt>,
+                  "IGoldSrcCommandExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcCommandExt>,
+                  "IGoldSrcCommandExt must be a pure virtual interface");
     static_assert(sizeof(goldsrcext::InputCaptureHandle) == sizeof(std::uint64_t),
                   "InputCaptureHandle must be a 64-bit value");
     static_assert(goldsrcext::kInputCaptureAll == (goldsrcext::kInputCaptureMouse | goldsrcext::kInputCaptureKeyboard),

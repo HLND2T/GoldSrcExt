@@ -5,19 +5,20 @@
 
 #include <cstdint>
 
-// Forward declarations of GoldSrc HLSDK types: `client_data_t`, `cl_entity_t`, `ref_params_t`, `TEMPENTITY` and
-// `kbutton_t` are typedefs of these structs.
+// Forward declarations of GoldSrc HLSDK types: `client_data_t`, `cl_entity_t`, `ref_params_t`, `TEMPENTITY`,
+// `kbutton_t` and `usercmd_t` are typedefs of these structs.
 struct client_data_s;
 struct cl_entity_s;
 struct ref_params_s;
 struct tempent_s;
 struct kbutton_s;
+struct usercmd_s;
 
 namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_003";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_004";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).
@@ -191,6 +192,28 @@ public:
         std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterHudDrawTransparentTrianglesHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_VoiceStatus(int entindex, qboolean bTalking) call: the voice of a player starts or
+    // stops. `entindex` is the entity index of a player whose voice the engine starts or stops playing, -1 when the
+    // engine starts or stops recording the local player's voice, -2 when the server's acknowledgement of the local
+    // player's voice starts or times out; `bTalking` is nonzero when it starts.
+    virtual HookHandle RegisterHudVoiceStatusHook(
+        HookCallbackFn<void, int, int> callback,
+        void*                          userData,
+        std::int32_t                   altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudVoiceStatusHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's CL_CreateMove(float frametime, usercmd_t* cmd, int active) call: the client DLL fills
+    // the user command the engine sends to the server (view angles, movement, buttons), once per command while
+    // connected to a game. `active` is nonzero while the game has the input (no GameUI or console). Code after
+    // CallNext sees the command as the client DLL filled it and may change it, e.g. hold buttons in cmd->buttons.
+    virtual HookHandle RegisterClCreateMoveHook(
+        HookCallbackFn<void, float, usercmd_s*, int> callback,
+        void*                                        userData,
+        std::int32_t                                 altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterClCreateMoveHook(HookHandle handle) noexcept = 0;
 };
 
 } // namespace goldsrcext
