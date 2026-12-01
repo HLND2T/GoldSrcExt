@@ -1,4 +1,5 @@
 #include <GoldSrcExt/base_ui_ext.h>
+#include <GoldSrcExt/client_dll_ext.h>
 #include <GoldSrcExt/client_vgui_ext.h>
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/entity_op_ext.h>
@@ -1582,6 +1583,7 @@ int TestPluginContract()
 int TestClientUIContracts()
 {
     using goldsrcext::IGoldSrcBaseUIExt;
+    using goldsrcext::IGoldSrcClientDllExt;
     using goldsrcext::IGoldSrcClientVGUIExt;
     using goldsrcext::IGoldSrcGameUIExt;
     using goldsrcext::IGoldSrcInputCaptureExt;
@@ -1592,6 +1594,10 @@ int TestClientUIContracts()
                   "IGoldSrcBaseUIExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcBaseUIExt>,
                   "IGoldSrcBaseUIExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcClientDllExt>,
+                  "IGoldSrcClientDllExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcClientDllExt>,
+                  "IGoldSrcClientDllExt must be a pure virtual interface");
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcGameUIExt>,
                   "IGoldSrcGameUIExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcGameUIExt>,
