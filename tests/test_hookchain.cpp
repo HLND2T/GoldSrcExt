@@ -15,6 +15,7 @@
 #include <GoldSrcExt/svencoop/server/entity_hooks_ext.h>
 #include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
+#include <GoldSrcExt/user_message_ext.h>
 
 #include <cstddef>
 #include <iostream>
@@ -1588,6 +1589,7 @@ int TestClientUIContracts()
     using goldsrcext::IGoldSrcGameUIExt;
     using goldsrcext::IGoldSrcInputCaptureExt;
     using goldsrcext::IGoldSrcRenderSessionExt;
+    using goldsrcext::IGoldSrcUserMessageExt;
     using goldsrcext::RenderSessionEvent;
 
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcBaseUIExt>,
@@ -1598,6 +1600,10 @@ int TestClientUIContracts()
                   "IGoldSrcClientDllExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcClientDllExt>,
                   "IGoldSrcClientDllExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcUserMessageExt>,
+                  "IGoldSrcUserMessageExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcUserMessageExt>,
+                  "IGoldSrcUserMessageExt must be a pure virtual interface");
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcGameUIExt>,
                   "IGoldSrcGameUIExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcGameUIExt>,
