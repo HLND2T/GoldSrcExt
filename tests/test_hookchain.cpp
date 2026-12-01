@@ -1474,6 +1474,16 @@ public:
         return "valve";
     }
 
+    const char* GetBasePluginsDirectory() const noexcept override
+    {
+        return "/games/halflife/hlnd/plugins";
+    }
+
+    const char* GetGamePluginsDirectory() const noexcept override
+    {
+        return "";
+    }
+
     bool IsDedicatedServer() const noexcept override
     {
         return m_dedicated;
@@ -1532,6 +1542,8 @@ int TestPluginContract()
     CHECK(static_cast<void*>(hostBase) == static_cast<void*>(hostPtr));
     CHECK(std::string(hostPtr->GetBaseDirectory()) == "/games/halflife");
     CHECK(std::string(hostPtr->GetGameDirectory()) == "valve");
+    CHECK(std::string(hostPtr->GetBasePluginsDirectory()) == "/games/halflife/hlnd/plugins");
+    CHECK(std::string(hostPtr->GetGamePluginsDirectory()).empty());
     CHECK(hostPtr->GetPluginFactory("Mock") == nullptr);
     CHECK(hostPtr->GetPluginFactory(nullptr) == nullptr);
 

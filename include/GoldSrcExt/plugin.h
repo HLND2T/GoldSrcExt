@@ -93,6 +93,13 @@ public:
     // Name of the current game directory under the install root, e.g. "valve" or "svencoop".
     virtual const char* GetGameDirectory() const noexcept = 0;
 
+    // Absolute paths, without a trailing separator, of the two directories plugins are listed in and loaded
+    // from: the one of the install root, and the one of the current game directory. A plugin finds the files a
+    // game adds for it below the game one, under its own directory name. The game path is an empty string when
+    // the host has no plugins directory for the current game.
+    virtual const char* GetBasePluginsDirectory() const noexcept = 0;
+    virtual const char* GetGamePluginsDirectory() const noexcept = 0;
+
     // True when the host runs as a dedicated server, without client, renderer or UI.
     virtual bool IsDedicatedServer() const noexcept = 0;
 
