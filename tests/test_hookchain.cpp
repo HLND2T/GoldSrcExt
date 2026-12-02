@@ -1640,6 +1640,54 @@ int TestFunctionPointerArguments()
     return 0;
 }
 
+// The prediction data as far as the test needs it: the client DLL copies the predicted weapons into the received ones,
+// and a hook after CallNext sees them.
+struct weapon_data_s
+{
+    int m_iId;
+};
+
+constexpr int s_PredictedWeapon = 7;
+
+void TxferPredictionDataOriginal(entity_state_s* /*ps*/, const entity_state_s* /*pps*/, clientdata_s* /*pcd*/, const clientdata_s* /*ppcd*/, weapon_data_s* wd, const weapon_data_s* pwd)
+{
+    wd[s_PredictedWeapon].m_iId = pwd[s_PredictedWeapon].m_iId;
+}
+
+int g_txferSeenWeapon = 0;
+
+void ObserveTxferCallback(IHookChain<void, entity_state_s*, const entity_state_s*, clientdata_s*, const clientdata_s*, weapon_data_s*, const weapon_data_s*>* chain,
+                          void* /*userData*/,
+                          entity_state_s*       ps,
+                          const entity_state_s* pps,
+                          clientdata_s*         pcd,
+                          const clientdata_s*   ppcd,
+                          weapon_data_s*        wd,
+                          const weapon_data_s*  pwd) noexcept
+{
+    chain->CallNext(ps, pps, pcd, ppcd, wd, pwd);
+    g_txferSeenWeapon = wd[s_PredictedWeapon].m_iId;
+}
+
+int TestTxferPredictionDataHook()
+{
+    CHookChainHost<void, entity_state_s*, const entity_state_s*, clientdata_s*, const clientdata_s*, weapon_data_s*, const weapon_data_s*> host;
+
+    weapon_data_s received[s_PredictedWeapon + 1]  = {};
+    weapon_data_s predicted[s_PredictedWeapon + 1] = {};
+
+    predicted[s_PredictedWeapon].m_iId = s_PredictedWeapon;
+
+    const HookHandle handle = host.Register(&ObserveTxferCallback, nullptr);
+    CHECK(handle != kInvalidHookHandle);
+
+    host.InvokeWithOriginal(&TxferPredictionDataOriginal, nullptr, nullptr, nullptr, nullptr, received, predicted);
+    CHECK(received[s_PredictedWeapon].m_iId == s_PredictedWeapon);
+    CHECK(g_txferSeenWeapon == s_PredictedWeapon);
+    CHECK(host.Unregister(handle));
+    return 0;
+}
+
 int TestClientUIContracts()
 {
     using goldsrcext::IGoldSrcBaseUIExt;
@@ -1692,6 +1740,7 @@ int TestClientUIContracts()
                   "RenderSessionEvent must be a 32-bit value");
 
     CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
+    CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_005");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
@@ -1748,6 +1797,8 @@ int main()
     if (TestClientUIContracts() != 0)
         return 1;
     if (TestFunctionPointerArguments() != 0)
+        return 1;
+    if (TestTxferPredictionDataHook() != 0)
         return 1;
 
     std::cout << "All GoldSrcExt tests passed.\n";
