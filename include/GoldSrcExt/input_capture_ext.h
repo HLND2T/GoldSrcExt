@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcInputCaptureExtInterfaceName = "GoldSrcClientExt_InputCapture_001";
+inline constexpr const char* kGoldSrcInputCaptureExtInterfaceName = "GoldSrcClientExt_InputCapture_002";
 
 // Opaque handle identifying an input capture. Zero represents an invalid or released capture.
 using InputCaptureHandle = std::uint64_t;
@@ -62,6 +62,11 @@ public:
 
     // InputCaptureFlags currently taken by all captures together.
     virtual std::uint32_t GetCapturedInput() const noexcept = 0;
+
+    // Whether the engine's UI shows the cursor: a VGUI1 panel (e.g. a mod's MOTD), a VGUI2 popup, the GameUI or a
+    // capture that holds the mouse. False during mouse look, however the engine hides the cursor there (SDL's relative
+    // mouse mode leaves SDL_CursorVisible() true).
+    virtual bool IsUICursorVisible() const noexcept = 0;
 };
 
 } // namespace goldsrcext
