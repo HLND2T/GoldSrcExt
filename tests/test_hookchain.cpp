@@ -8,6 +8,7 @@
 #include <GoldSrcExt/game_ui_ext.h>
 #include <GoldSrcExt/hook_chain_host.h>
 #include <GoldSrcExt/input_capture_ext.h>
+#include <GoldSrcExt/native_hud_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/server_physics_ext.h>
@@ -1741,6 +1742,26 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
     CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_005");
+
+    // The native HUD: the engine's service for plugins and what a client DLL provides for it.
+    using goldsrcext::IGoldSrcClientNativeHud;
+    using goldsrcext::IGoldSrcNativeHudExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcNativeHudExt>,
+                  "IGoldSrcNativeHudExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcNativeHudExt>,
+                  "IGoldSrcNativeHudExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcClientNativeHud>,
+                  "IGoldSrcClientNativeHud must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcClientNativeHud>,
+                  "IGoldSrcClientNativeHud must be a pure virtual interface");
+    static_assert(sizeof(goldsrcext::NativeHudSuppressionHandle) == sizeof(std::uint64_t),
+                  "NativeHudSuppressionHandle must be a 64-bit value");
+    static_assert(goldsrcext::kNativeHudAll == (1u << 8) - 1,
+                  "kNativeHudAll must name every native HUD element and nothing else");
+
+    CHECK(std::string(goldsrcext::kGoldSrcNativeHudExtInterfaceName) == "GoldSrcClientExt_NativeHud_001");
+    CHECK(std::string(goldsrcext::kGoldSrcClientNativeHudInterfaceName) == "GoldSrcClientDll_NativeHud_001");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
