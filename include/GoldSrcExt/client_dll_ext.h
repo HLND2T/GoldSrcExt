@@ -6,19 +6,22 @@
 #include <cstdint>
 
 // Forward declarations of GoldSrc HLSDK types: `client_data_t`, `cl_entity_t`, `ref_params_t`, `TEMPENTITY`,
-// `kbutton_t` and `usercmd_t` are typedefs of these structs.
+// `kbutton_t`, `usercmd_t`, `entity_state_t`, `clientdata_t` and `weapon_data_t` are typedefs of these structs.
 struct client_data_s;
 struct cl_entity_s;
 struct ref_params_s;
 struct tempent_s;
 struct kbutton_s;
 struct usercmd_s;
+struct entity_state_s;
+struct clientdata_s;
+struct weapon_data_s;
 
 namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_004";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_005";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).
@@ -214,6 +217,23 @@ public:
         std::int32_t                                 altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterClCreateMoveHook(HookHandle handle) noexcept = 0;
+
+    // Hook around the engine's HUD_TxferPredictionData(entity_state_t* ps, const entity_state_t* pps, clientdata_t* pcd,
+    // const clientdata_t* ppcd, weapon_data_t* wd, const weapon_data_t* pwd) call: the client DLL copies what it
+    // predicted (`pps`, `ppcd`, `pwd`) into the state the server just sent (`ps`, `pcd`, `wd`), once per packet of
+    // entities while connected to a game, a spectator's own state included. `wd` and `pwd` hold
+    // GetWeaponDataCount() weapons, indexed by weapon id; a weapon the player has has a nonzero m_iId. Code after
+    // CallNext sees the state as the client DLL left it.
+    virtual HookHandle RegisterHudTxferPredictionDataHook(
+        HookCallbackFn<void, entity_state_s*, const entity_state_s*, clientdata_s*, const clientdata_s*, weapon_data_s*, const weapon_data_s*> callback,
+        void*                                                                                                                                  userData,
+        std::int32_t altitude = kAltitudeNormal) noexcept = 0;
+
+    virtual bool UnregisterHudTxferPredictionDataHook(HookHandle handle) noexcept = 0;
+
+    // The number of weapon_data_t in the arrays HUD_TxferPredictionData gets: 64 (MAX_WEAPONS of the engine's
+    // protocol), 256 when the engine runs a game of Sven Co-op's protocol (SvEngine).
+    virtual std::int32_t GetWeaponDataCount() noexcept = 0;
 };
 
 } // namespace goldsrcext
