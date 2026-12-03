@@ -9,7 +9,17 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcGameConsoleExtInterfaceName = "GoldSrcClientExt_GameConsole_001";
+inline constexpr const char* kGoldSrcGameConsoleExtInterfaceName = "GoldSrcClientExt_GameConsole_002";
+
+// Which call printed a piece of the console's history: IGameConsole::Printf, or DPrintf (developer text).
+enum class GameConsoleTextKind : std::int32_t
+{
+    kPrintf  = 0,
+    kDPrintf = 1,
+};
+
+// Callback for each piece of the console's history, oldest first. `text` is borrowed for the duration of the call.
+using GameConsoleHistoryFn = void (*)(void* userData, GameConsoleTextKind kind, const char* text) noexcept;
 
 // Client-side whole-function hooks around the engine's calls into GameUI's console, IGameConsole ("GameConsole003").
 //
@@ -82,6 +92,13 @@ public:
         std::int32_t                      altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterDPrintfHook(HookHandle handle) noexcept = 0;
+
+    // GameConsole_002: the text the engine has given GameUI's console through Printf and DPrintf since GameUI loaded
+    // or the engine last cleared the console, in the pieces it was printed in, so a console that starts later can show
+    // what came before it. The engine records each piece before the hooks run, whatever they do, and keeps the most
+    // recent text up to a limit of its own (HLND2T: 1 MiB), dropping the oldest pieces first; a single piece longer
+    // than the limit keeps its end. Calls `callback` once per piece, oldest first, before returning.
+    virtual void EnumerateHistory(GameConsoleHistoryFn callback, void* userData) noexcept = 0;
 };
 
 } // namespace goldsrcext

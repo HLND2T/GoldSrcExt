@@ -1773,6 +1773,11 @@ int TestClientUIContracts()
                   "IGoldSrcGameConsoleExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcGameConsoleExt>,
                   "IGoldSrcGameConsoleExt must be a pure virtual interface");
+    static_assert(std::is_same_v<goldsrcext::GameConsoleHistoryFn,
+                                 void (*)(void*, goldsrcext::GameConsoleTextKind, const char*) noexcept>,
+                  "GameConsoleHistoryFn must keep its published signature");
+    static_assert(static_cast<std::int32_t>(goldsrcext::GameConsoleTextKind::kDPrintf) == 1,
+                  "GameConsoleTextKind values are part of the ABI");
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcNativeGameUIExt>,
                   "IGoldSrcNativeGameUIExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcNativeGameUIExt>,
@@ -1781,7 +1786,7 @@ int TestClientUIContracts()
                   "NativeGameUISuppressionHandle must be a 64-bit value");
 
     CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_002");
-    CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_001");
+    CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_002");
     CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_001");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
