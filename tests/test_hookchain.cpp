@@ -4,10 +4,12 @@
 #include <GoldSrcExt/command_ext.h>
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/entity_op_ext.h>
+#include <GoldSrcExt/game_console_ext.h>
 #include <GoldSrcExt/game_dll_proxy_host.h>
 #include <GoldSrcExt/game_ui_ext.h>
 #include <GoldSrcExt/hook_chain_host.h>
 #include <GoldSrcExt/input_capture_ext.h>
+#include <GoldSrcExt/native_game_ui_ext.h>
 #include <GoldSrcExt/native_hud_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/render_session_ext.h>
@@ -1762,6 +1764,25 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcNativeHudExtInterfaceName) == "GoldSrcClientExt_NativeHud_001");
     CHECK(std::string(goldsrcext::kGoldSrcClientNativeHudInterfaceName) == "GoldSrcClientDll_NativeHud_001");
+
+    // The GameUI: hooks around the engine's calls into IGameUI and IGameConsole, and the suppression of its panels.
+    using goldsrcext::IGoldSrcGameConsoleExt;
+    using goldsrcext::IGoldSrcNativeGameUIExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcGameConsoleExt>,
+                  "IGoldSrcGameConsoleExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcGameConsoleExt>,
+                  "IGoldSrcGameConsoleExt must be a pure virtual interface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcNativeGameUIExt>,
+                  "IGoldSrcNativeGameUIExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcNativeGameUIExt>,
+                  "IGoldSrcNativeGameUIExt must be a pure virtual interface");
+    static_assert(sizeof(goldsrcext::NativeGameUISuppressionHandle) == sizeof(std::uint64_t),
+                  "NativeGameUISuppressionHandle must be a 64-bit value");
+
+    CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_002");
+    CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_001");
+    CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_001");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
