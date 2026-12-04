@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcGameConsoleExtInterfaceName = "GoldSrcClientExt_GameConsole_002";
+inline constexpr const char* kGoldSrcGameConsoleExtInterfaceName = "GoldSrcClientExt_GameConsole_003";
 
 // Which call printed a piece of the console's history: IGameConsole::Printf, or DPrintf (developer text).
 enum class GameConsoleTextKind : std::int32_t
@@ -19,6 +19,7 @@ enum class GameConsoleTextKind : std::int32_t
 };
 
 // Callback for each piece of the console's history, oldest first. `text` is borrowed for the duration of the call.
+// Declared noexcept: the callback calls only noexcept methods (see Host Frame Aborts in README.md).
 using GameConsoleHistoryFn = void (*)(void* userData, GameConsoleTextKind kind, const char* text) noexcept;
 
 // Client-side whole-function hooks around the engine's calls into GameUI's console, IGameConsole ("GameConsole003").

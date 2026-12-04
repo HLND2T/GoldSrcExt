@@ -15,7 +15,7 @@ namespace svencoop
 {
 
 // Interface name passed to the Sven Co-op server DLL's CreateInterface factory.
-inline constexpr const char* kSvenCoopEntityHooksExtInterfaceName = "SvenCoopServerExt_EntityHooks_001";
+inline constexpr const char* kSvenCoopEntityHooksExtInterfaceName = "SvenCoopServerExt_EntityHooks_002";
 
 // Identifies which entity class's TraceAttack implementation is being invoked.
 enum class EntityTraceAttackKind : std::int32_t

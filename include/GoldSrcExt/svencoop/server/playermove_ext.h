@@ -14,7 +14,7 @@ namespace svencoop
 {
 
 // Interface name passed to the Sven Co-op server DLL's CreateInterface factory.
-inline constexpr const char* kSvenCoopPlayerMoveExtInterfaceName = "SvenCoopServerExt_PlayerMove_001";
+inline constexpr const char* kSvenCoopPlayerMoveExtInterfaceName = "SvenCoopServerExt_PlayerMove_002";
 
 // Sven Co-op server-side player movement audio hook extension interface.
 //

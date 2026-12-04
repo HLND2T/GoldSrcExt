@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcUserMessageExtInterfaceName = "GoldSrcClientExt_UserMessage_001";
+inline constexpr const char* kGoldSrcUserMessageExtInterfaceName = "GoldSrcClientExt_UserMessage_002";
 
 // Client-side whole-function hook around the engine's dispatch of a user message to the client DLL's handler, the
 // pfnUserMsgHook the client DLL registered with HookUserMsg.

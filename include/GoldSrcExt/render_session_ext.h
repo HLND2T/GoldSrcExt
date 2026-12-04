@@ -23,6 +23,7 @@ enum class RenderSessionEvent : std::int32_t
 };
 
 // Callback signature for render session events. `userData` is the opaque pointer supplied during registration.
+// Declared noexcept: the callback calls only noexcept methods (see Host Frame Aborts in README.md).
 using RenderSessionCallbackFn = void (*)(void* userData, RenderSessionEvent event) noexcept;
 
 // Client-side notifications of the render session's lifecycle, for plugins that keep resources on it.

@@ -10,7 +10,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the game/server DLL's CreateInterface factory.
-inline constexpr const char* kGoldSrcEntityOpExtInterfaceName = "GoldSrcServerExt_EntityOp_001";
+inline constexpr const char* kGoldSrcEntityOpExtInterfaceName = "GoldSrcServerExt_EntityOp_002";
 
 // Portable GoldSrc server-side entity operation extension interface.
 //
@@ -28,7 +28,8 @@ inline constexpr const char* kGoldSrcEntityOpExtInterfaceName = "GoldSrcServerEx
 // - Derives from ::IBaseInterface for compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Queries are noexcept. The entity operations run the entity's game code, which may abort the frame (see Host
+//   Frame Aborts in README.md), and are not.
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; mod-specific interfaces (such as ISvenCoopEntityOpExt)
 //   may single-inherit directly from this interface, so adding or reordering
@@ -50,13 +51,13 @@ public:
     // Polymorphic virtual entity operations dispatched natively inside the server DLL.
     // For TraceAttack, `direction` points to 3 floats (nullptr treated as {0, 0, 0})
     // and `traceResult` points to an HLSDK TraceResult (nullptr is a safe no-op).
-    virtual void     Precache(edict_s* entity) noexcept                                                                            = 0;
-    virtual void     TraceAttack(edict_s* entity, entvars_s* attacker, float damage, const float* direction, void* traceResult, int bitsDamageType) noexcept = 0;
-    virtual int      TakeDamage(edict_s* entity, entvars_s* inflictor, entvars_s* attacker, float damage, int bitsDamageType) noexcept = 0;
-    virtual bool     TakeHealth(edict_s* entity, float health, int bitsDamageType) noexcept                                        = 0;
-    virtual void     Killed(edict_s* entity, entvars_s* attacker, int gib) noexcept                                                = 0;
-    virtual edict_s* Respawn(edict_s* entity) noexcept                                                                             = 0;
-    virtual void     Use(edict_s* entity, edict_s* activator, edict_s* caller, int useType, float value) noexcept                  = 0;
+    virtual void     Precache(edict_s* entity)                                                                            = 0;
+    virtual void     TraceAttack(edict_s* entity, entvars_s* attacker, float damage, const float* direction, void* traceResult, int bitsDamageType) = 0;
+    virtual int      TakeDamage(edict_s* entity, entvars_s* inflictor, entvars_s* attacker, float damage, int bitsDamageType) = 0;
+    virtual bool     TakeHealth(edict_s* entity, float health, int bitsDamageType)                                        = 0;
+    virtual void     Killed(edict_s* entity, entvars_s* attacker, int gib)                                                = 0;
+    virtual edict_s* Respawn(edict_s* entity)                                                                             = 0;
+    virtual void     Use(edict_s* entity, edict_s* activator, edict_s* caller, int useType, float value)                  = 0;
 };
 
 } // namespace goldsrcext

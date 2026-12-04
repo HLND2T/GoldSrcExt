@@ -13,7 +13,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_002";
+inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_003";
 
 // Client-side whole-function hooks around the engine's own IBaseUI implementation ("BaseUI001"), the layer that
 // loads vgui2, GameUI and the client DLL's VGUI2 interface and paints the VGUI2 panel tree.
@@ -30,7 +30,8 @@ inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Methods are noexcept, except ActivateGameUI() and HideGameUI(), whose engine code may abort the frame (see Host
+//   Frame Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcBaseUIExt : public ::IBaseInterface
@@ -147,11 +148,11 @@ public:
     virtual bool UnregisterShowConsoleHook(HookHandle handle) noexcept = 0;
 
     // BaseUI_002: show and hide the GameUI as IBaseUI::ActivateGameUI and HideGameUI do, through their hooks, for a
-    // plugin's own GameUI (GameUI's menu calls them the same way). Plugins call these instead of the engine's IBaseUI:
-    // the host runs the engine code behind them as engine code a plugin called (see Host Frame Aborts in README.md).
-    virtual void ActivateGameUI() noexcept = 0;
+    // plugin's own GameUI (GameUI's menu calls them the same way). An abort of the frame raised by the engine code
+    // behind them unwinds through the plugin (see Host Frame Aborts in README.md).
+    virtual void ActivateGameUI() = 0;
 
-    virtual void HideGameUI() noexcept = 0;
+    virtual void HideGameUI() = 0;
 };
 
 } // namespace goldsrcext
