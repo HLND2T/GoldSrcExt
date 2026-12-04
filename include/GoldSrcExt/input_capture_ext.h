@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcInputCaptureExtInterfaceName = "GoldSrcClientExt_InputCapture_002";
+inline constexpr const char* kGoldSrcInputCaptureExtInterfaceName = "GoldSrcClientExt_InputCapture_003";
 
 // Opaque handle identifying an input capture. Zero represents an invalid or released capture.
 using InputCaptureHandle = std::uint64_t;
@@ -45,7 +45,8 @@ enum InputCaptureFlags : std::uint32_t
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Queries are noexcept. AcquireInputCapture() and ReleaseInputCapture() run the engine code that takes or returns
+//   the mouse, which may abort the frame (see Host Frame Aborts in README.md), and are not.
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcInputCaptureExt : public ::IBaseInterface
@@ -55,10 +56,10 @@ public:
 
     // Takes what `flags` names (InputCaptureFlags) from the game until ReleaseInputCapture(). Takes effect before
     // it returns. Returns kInvalidInputCaptureHandle when `flags` is zero or has unknown bits, or on failure.
-    virtual InputCaptureHandle AcquireInputCapture(std::uint32_t flags) noexcept = 0;
+    virtual InputCaptureHandle AcquireInputCapture(std::uint32_t flags) = 0;
 
     // Releases a capture. Returns true if the handle was active and is now released.
-    virtual bool ReleaseInputCapture(InputCaptureHandle handle) noexcept = 0;
+    virtual bool ReleaseInputCapture(InputCaptureHandle handle) = 0;
 
     // InputCaptureFlags currently taken by all captures together.
     virtual std::uint32_t GetCapturedInput() const noexcept = 0;

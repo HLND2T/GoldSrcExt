@@ -21,7 +21,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_005";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_006";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).

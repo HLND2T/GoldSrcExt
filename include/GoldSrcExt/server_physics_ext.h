@@ -14,7 +14,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcServerPhysicsExtInterfaceName = "GoldSrcServerExt_Physics_001";
+inline constexpr const char* kGoldSrcServerPhysicsExtInterfaceName = "GoldSrcServerExt_Physics_002";
 
 // Layout-exact POD mirror of GoldSrc HLSDK's anonymous `trace_t` struct.
 // Avoids pulling HLSDK headers into GoldSrcExt while keeping strong typing
@@ -43,7 +43,8 @@ struct GoldSrcTrace
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Queries are noexcept. PushEntity() and TestEntityPositionEx() run engine and game code that may abort the frame
+//   (see Host Frame Aborts in README.md) and are not.
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcServerPhysicsExt : public ::IBaseInterface
@@ -109,12 +110,12 @@ public:
 
     // Invoke SV_PushEntity through the active hook chain.
     // `outTrace` is optional and may be nullptr.
-    virtual void PushEntity(edict_s* ent, const float push[3], GoldSrcTrace* outTrace) noexcept = 0;
+    virtual void PushEntity(edict_s* ent, const float push[3], GoldSrcTrace* outTrace) = 0;
 
     // Test whether `ent` overlaps world geometry or push/noclip solid entities
     // (respecting groupinfo and pfnShouldCollide). If overlapping, updates
     // global trace fields and returns the blocking edict; otherwise nullptr.
-    virtual edict_s* TestEntityPositionEx(edict_s* ent) noexcept = 0;
+    virtual edict_s* TestEntityPositionEx(edict_s* ent) = 0;
 };
 
 } // namespace goldsrcext

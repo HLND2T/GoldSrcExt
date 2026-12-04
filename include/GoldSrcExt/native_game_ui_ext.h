@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcNativeGameUIExtInterfaceName = "GoldSrcClientExt_NativeGameUI_001";
+inline constexpr const char* kGoldSrcNativeGameUIExtInterfaceName = "GoldSrcClientExt_NativeGameUI_002";
 
 // Opaque handle identifying a suppression of the native GameUI. Zero represents an invalid or released one.
 using NativeGameUISuppressionHandle = std::uint64_t;
@@ -36,7 +36,8 @@ inline constexpr NativeGameUISuppressionHandle kInvalidNativeGameUISuppressionHa
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - IsNativeGameUISuppressed() is noexcept. Acquiring and releasing a suppression run the engine code that hides and
+//   shows the panels, which may abort the frame (see Host Frame Aborts in README.md), and are not.
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcNativeGameUIExt : public ::IBaseInterface
@@ -46,10 +47,10 @@ public:
 
     // Hides GameUI's panels until ReleaseNativeGameUISuppression(). Takes effect at once. Returns
     // kInvalidNativeGameUISuppressionHandle on failure.
-    virtual NativeGameUISuppressionHandle AcquireNativeGameUISuppression() noexcept = 0;
+    virtual NativeGameUISuppressionHandle AcquireNativeGameUISuppression() = 0;
 
     // Releases a suppression. Returns true if the handle was active and is now released.
-    virtual bool ReleaseNativeGameUISuppression(NativeGameUISuppressionHandle handle) noexcept = 0;
+    virtual bool ReleaseNativeGameUISuppression(NativeGameUISuppressionHandle handle) = 0;
 
     // Whether any suppression is held.
     virtual bool IsNativeGameUISuppressed() const noexcept = 0;

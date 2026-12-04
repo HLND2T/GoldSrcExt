@@ -31,6 +31,8 @@ inline constexpr const char* kSvenCoopAngelScriptModuleExtInterfaceName = "SvenC
 // - Callbacks must not discard or invalidate modules themselves. They may
 //   release references they hold to entities of the module, and may
 //   unregister themselves or other discard callbacks.
+// - Declared noexcept: callbacks call only noexcept methods (see Host Frame
+//   Aborts in README.md).
 using ASModuleDiscardCallbackFn = void (*)(CASModule* module, asIScriptModule* scriptModule, void* userData) noexcept;
 
 // Sven Co-op server-side AngelScript module lifecycle extension interface.

@@ -35,7 +35,8 @@ enum HookAltitude : std::int32_t
 //
 // ABI contract:
 // - Plain virtual interface with no STL types across the binary boundary.
-// - All virtual methods are noexcept so exceptions never cross module boundaries.
+// - CallNext and CallOriginal are not noexcept: the hooks and the original they run may abort the host's frame, and
+//   the abort unwinds through the callback (see Host Frame Aborts in README.md).
 // - Lifetime of the IHookChain pointer is limited to the duration of the callback.
 template <typename Ret, typename... Args>
 class IHookChain
@@ -43,13 +44,14 @@ class IHookChain
 public:
     virtual ~IHookChain() noexcept = default;
 
-    virtual Ret CallNext(Args... args) noexcept     = 0;
-    virtual Ret CallOriginal(Args... args) noexcept = 0;
+    virtual Ret CallNext(Args... args)     = 0;
+    virtual Ret CallOriginal(Args... args) = 0;
 };
 
 // Plain function-pointer callback signature for a hookable function.
 // `userData` is the opaque pointer supplied during registration.
+// Not noexcept: an abort of the host's frame raised by CallNext or CallOriginal unwinds through the callback.
 template <typename Ret, typename... Args>
-using HookCallbackFn = Ret (*)(IHookChain<Ret, Args...>* chain, void* userData, Args... args) noexcept;
+using HookCallbackFn = Ret (*)(IHookChain<Ret, Args...>* chain, void* userData, Args... args);
 
 } // namespace goldsrcext

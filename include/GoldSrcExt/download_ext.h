@@ -12,7 +12,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcDownloadExtInterfaceName = "GoldSrcServerExt_Download_001";
+inline constexpr const char* kGoldSrcDownloadExtInterfaceName = "GoldSrcServerExt_Download_002";
 
 // Opaque handle representing the engine's internal client_t*.
 // Plugins must never dereference or assume field offsets of this type.
@@ -34,7 +34,8 @@ enum class CommandSource : std::int32_t
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Methods are noexcept, except DropClient(), whose engine code may abort the frame (see Host Frame Aborts in
+//   README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcDownloadExt : public ::IBaseInterface
@@ -66,7 +67,7 @@ public:
 
     // Disconnect the specified client with a plain, pre-formatted reason string.
     // Implementations must never interpret `reason` as a printf format string.
-    virtual void DropClient(GoldSrcOpaqueClient* client, bool crash, const char* reason) noexcept = 0;
+    virtual void DropClient(GoldSrcOpaqueClient* client, bool crash, const char* reason) = 0;
 };
 
 } // namespace goldsrcext

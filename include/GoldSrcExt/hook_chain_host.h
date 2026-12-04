@@ -23,6 +23,9 @@ namespace goldsrcext
 //   hook callback or nested reentrant dispatch. Removals take effect
 //   immediately via tombstones; additions are buffered and merged in sorted
 //   order once the outermost dispatch finishes.
+// - Exception-neutral: an exception thrown by a callback or the original (an
+//   abort of the host's frame) reaches the caller of Invoke(). The dispatch
+//   still finishes as if it had returned.
 // - Compiles cleanly with -fno-exceptions and -fno-rtti.
 template <typename Ret, typename... Args>
 class CHookChainHost
@@ -164,13 +167,13 @@ public:
     }
 
     // Dispatch using the stored original function.
-    Ret Invoke(Args... args) noexcept
+    Ret Invoke(Args... args)
     {
         return InvokeWithOriginal(m_original, args...);
     }
 
     // Dispatch using an explicit original function for this invocation.
-    Ret InvokeWithOriginal(OriginalFn original, Args... args) noexcept
+    Ret InvokeWithOriginal(OriginalFn original, Args... args)
     {
         if (m_entries.empty())
             return CallOriginalImpl(original, args...);
@@ -198,7 +201,7 @@ private:
         return lhs.order < rhs.order;
     }
 
-    static Ret CallOriginalImpl(OriginalFn original, Args... args) noexcept
+    static Ret CallOriginalImpl(OriginalFn original, Args... args)
     {
         if (original)
             return original(args...);
@@ -278,7 +281,7 @@ private:
         {
         }
 
-        Ret CallNext(Args... args) noexcept override
+        Ret CallNext(Args... args) override
         {
             for (std::size_t i = m_startIndex; i < m_host.m_entries.size(); ++i)
             {
@@ -294,7 +297,7 @@ private:
             return CallOriginalImpl(m_original, args...);
         }
 
-        Ret CallOriginal(Args... args) noexcept override
+        Ret CallOriginal(Args... args) override
         {
             return CallOriginalImpl(m_original, args...);
         }

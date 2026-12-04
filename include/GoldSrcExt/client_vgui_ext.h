@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientVGUIExtInterfaceName = "GoldSrcClientExt_ClientVGUI_001";
+inline constexpr const char* kGoldSrcClientVGUIExtInterfaceName = "GoldSrcClientExt_ClientVGUI_002";
 
 // Client-side whole-function hooks around the engine's calls into the client DLL's IClientVGUI ("VClientVGUI001"),
 // the calls that show and hide the client DLL's VGUI2 panels as the GameUI comes and goes.

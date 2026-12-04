@@ -26,6 +26,7 @@
 #include <iostream>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #define CHECK(condition)                                         \
@@ -74,7 +75,7 @@ struct TraceContext
     const char*               name = nullptr;
 };
 
-void TraceVoidCallback(IHookChain<void>* chain, void* userData) noexcept
+void TraceVoidCallback(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<TraceContext*>(userData);
     ctx->log->push_back(std::string(ctx->name) + ":pre");
@@ -82,19 +83,19 @@ void TraceVoidCallback(IHookChain<void>* chain, void* userData) noexcept
     ctx->log->push_back(std::string(ctx->name) + ":post");
 }
 
-void SuppressVoidCallback(IHookChain<void>* /*chain*/, void* userData) noexcept
+void SuppressVoidCallback(IHookChain<void>* /*chain*/, void* userData)
 {
     auto* ctx = static_cast<TraceContext*>(userData);
     ctx->log->push_back(std::string(ctx->name) + ":suppress");
 }
 
-int MultiplyResultCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+int MultiplyResultCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b)
 {
     const int factor = *static_cast<const int*>(userData);
     return chain->CallNext(a + 1, b) * factor;
 }
 
-int CallOriginalTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+int CallOriginalTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b)
 {
     auto* log = static_cast<std::vector<std::string>*>(userData);
     log->push_back("call_original_twice");
@@ -103,14 +104,14 @@ int CallOriginalTwiceCallback(IHookChain<int, int, int>* chain, void* userData, 
     return first + second;
 }
 
-int CallNextTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+int CallNextTwiceCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b)
 {
     auto* log = static_cast<std::vector<std::string>*>(userData);
     log->push_back("call_next_twice");
     return chain->CallNext(a, b) + chain->CallNext(a + 1, b + 1);
 }
 
-int RecordAndForwardIntCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b) noexcept
+int RecordAndForwardIntCallback(IHookChain<int, int, int>* chain, void* userData, int a, int b)
 {
     auto* log = static_cast<std::vector<std::string>*>(userData);
     log->push_back("inner");
@@ -129,14 +130,14 @@ struct MutationContext
     int                       nestedBudget  = 0;
 };
 
-void DeferredCallback(IHookChain<void>* chain, void* userData) noexcept
+void DeferredCallback(IHookChain<void>* chain, void* userData)
 {
     auto* log = static_cast<std::vector<std::string>*>(userData);
     log->push_back("deferred");
     chain->CallNext();
 }
 
-void UnregisterSelfAndForward(IHookChain<void>* chain, void* userData) noexcept
+void UnregisterSelfAndForward(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<MutationContext*>(userData);
     ctx->log->push_back("self_unreg");
@@ -144,7 +145,7 @@ void UnregisterSelfAndForward(IHookChain<void>* chain, void* userData) noexcept
     chain->CallNext();
 }
 
-void UnregisterTargetAndForward(IHookChain<void>* chain, void* userData) noexcept
+void UnregisterTargetAndForward(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<MutationContext*>(userData);
     ctx->log->push_back("unreg_target");
@@ -152,7 +153,7 @@ void UnregisterTargetAndForward(IHookChain<void>* chain, void* userData) noexcep
     chain->CallNext();
 }
 
-void RegisterDuringDispatch(IHookChain<void>* chain, void* userData) noexcept
+void RegisterDuringDispatch(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<MutationContext*>(userData);
     ctx->log->push_back("reg_during");
@@ -162,7 +163,7 @@ void RegisterDuringDispatch(IHookChain<void>* chain, void* userData) noexcept
     chain->CallNext();
 }
 
-void NestedReentrantCallback(IHookChain<void>* chain, void* userData) noexcept
+void NestedReentrantCallback(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<MutationContext*>(userData);
     ctx->log->push_back("reentrant_enter");
@@ -175,7 +176,7 @@ void NestedReentrantCallback(IHookChain<void>* chain, void* userData) noexcept
     ctx->log->push_back("reentrant_exit");
 }
 
-void ClearDuringDispatch(IHookChain<void>* chain, void* userData) noexcept
+void ClearDuringDispatch(IHookChain<void>* chain, void* userData)
 {
     auto* ctx = static_cast<MutationContext*>(userData);
     ctx->log->push_back("clear");
@@ -510,6 +511,120 @@ int TestReentrancyAndSelfModification()
     return 0;
 }
 
+// A host frame abort unwinds through hook callbacks: neither the callbacks nor the chain's calls are noexcept.
+static_assert(!std::is_nothrow_invocable_v<goldsrcext::HookCallbackFn<void>, IHookChain<void>*, void*>,
+              "Hook callbacks must let a host frame abort through");
+static_assert(!noexcept(std::declval<IHookChain<void>&>().CallNext()),
+              "IHookChain::CallNext must let a host frame abort through");
+static_assert(!noexcept(std::declval<IHookChain<void>&>().CallOriginal()),
+              "IHookChain::CallOriginal must let a host frame abort through");
+
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+// What a host throws to abort its frame: like HLND2T's HostAbortServer, not a std::exception.
+struct TestFrameAbort
+{
+};
+
+void AbortingOriginal()
+{
+    throw TestFrameAbort();
+}
+
+int AbortingAddOriginal(int /*a*/, int /*b*/)
+{
+    throw TestFrameAbort();
+}
+
+// Records when a callback's frame ends, as a plugin's RAII restore would.
+struct ExitLog
+{
+    std::vector<std::string>* log  = nullptr;
+    const char*               name = nullptr;
+
+    ~ExitLog()
+    {
+        log->push_back(std::string(name) + ":exit");
+    }
+};
+
+void ExitLoggingCallback(IHookChain<void>* chain, void* userData)
+{
+    auto*         ctx = static_cast<TraceContext*>(userData);
+    const ExitLog exitLog{ctx->log, ctx->name};
+    ctx->log->push_back(std::string(ctx->name) + ":pre");
+    chain->CallNext();
+    ctx->log->push_back(std::string(ctx->name) + ":post");
+}
+
+template <typename Fn>
+bool ThrowsFrameAbort(Fn&& fn)
+{
+    try
+    {
+        fn();
+    }
+    catch (const TestFrameAbort&)
+    {
+        return true;
+    }
+    return false;
+}
+
+int TestFrameAbortUnwindsThroughHooks()
+{
+    // 1. An abort raised by the original reaches the caller through every hook: their destructors run, their code
+    //    after CallNext does not.
+    {
+        CHookChainHost<void>     host(&AbortingOriginal);
+        std::vector<std::string> log;
+        TraceContext             high{&log, "high"};
+        TraceContext             low{&log, "low"};
+
+        host.Register(&ExitLoggingCallback, &high, kAltitudeHigh);
+        host.Register(&ExitLoggingCallback, &low, kAltitudeLow);
+
+        CHECK(ThrowsFrameAbort([&host]() {
+            host.Invoke();
+        }));
+        const std::vector<std::string> expected = {"high:pre", "low:pre", "low:exit", "high:exit"};
+        CHECK(log == expected);
+    }
+
+    // 2. The aborted dispatch still finishes: a hook registered during it runs in the next dispatch.
+    {
+        g_voidOriginalCalls = 0;
+        CHookChainHost<void>     host(&AbortingOriginal);
+        std::vector<std::string> log;
+        MutationContext          mut{&host, &log};
+
+        host.Register(&RegisterDuringDispatch, &mut, kAltitudeNormal);
+        CHECK(ThrowsFrameAbort([&host]() {
+            host.Invoke();
+        }));
+        CHECK(log == std::vector<std::string>{"reg_during"});
+
+        log.clear();
+        host.InvokeWithOriginal(&VoidOriginal);
+        CHECK(log.size() == 2 && log[0] == "deferred" && log[1] == "reg_during");
+        CHECK(g_voidOriginalCalls == 1);
+    }
+
+    // 3. CallOriginal lets the abort through as CallNext does.
+    {
+        CHookChainHost<int, int, int> host(&AbortingAddOriginal);
+        std::vector<std::string>      log;
+
+        host.Register(&CallOriginalTwiceCallback, &log, kAltitudeNormal);
+        CHECK(ThrowsFrameAbort([&host]() {
+            host.Invoke(2, 3);
+        }));
+        CHECK(log == std::vector<std::string>{"call_original_twice"});
+    }
+
+    return 0;
+}
+#endif
+
 int TestDownloadExtAbiAndBaseInterface()
 {
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcDownloadExt>,
@@ -540,7 +655,7 @@ int TestDownloadExtAbiAndBaseInterface()
     HookState state{extPtr, true, 0};
 
     const HookHandle handle = extPtr->RegisterBeginFileDownloadHook(
-        [](IHookChain<void>* chain, void* userData) noexcept
+        [](IHookChain<void>* chain, void* userData)
         {
             auto* s = static_cast<HookState*>(userData);
             ++s->invoked;
@@ -638,7 +753,7 @@ int TestDownloadExtAbiAndBaseInterface()
     static_assert(sizeof(ASDictIteratorStorage) == sizeof(void*) * 2,
                   "ASDictIteratorStorage must hold two pointers");
 
-    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptExtInterfaceName) == "SvenCoopServerExt_AngelScript_001");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptExtInterfaceName) == "SvenCoopServerExt_AngelScript_002");
 
     class CMockSvenCoopASExt final : public ISvenCoopAngelScriptExt
     {
@@ -893,7 +1008,7 @@ int TestDownloadExtAbiAndBaseInterface()
     static_assert(sizeof(GoldSrcTrace) == (sizeof(void*) == 8 ? 64 : 56),
                   "GoldSrcTrace size must match HLSDK trace_t");
 
-    CHECK(std::string(goldsrcext::kGoldSrcServerPhysicsExtInterfaceName) == "GoldSrcServerExt_Physics_001");
+    CHECK(std::string(goldsrcext::kGoldSrcServerPhysicsExtInterfaceName) == "GoldSrcServerExt_Physics_002");
 
     class CMockServerPhysicsExt final : public IGoldSrcServerPhysicsExt
     {
@@ -966,7 +1081,7 @@ int TestDownloadExtAbiAndBaseInterface()
 
     int              physCalls = 0;
     const HookHandle physH     = physPtr->RegisterPhysicsHook(
-        [](IHookChain<void, double>* chain, void* ud, double dt) noexcept
+        [](IHookChain<void, double>* chain, void* ud, double dt)
         {
             ++(*static_cast<int*>(ud));
             chain->CallNext(dt);
@@ -988,7 +1103,7 @@ int TestDownloadExtAbiAndBaseInterface()
                   "ISvenCoopPlayerMoveExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<ISvenCoopPlayerMoveExt>,
                   "ISvenCoopPlayerMoveExt must be a pure virtual interface");
-    CHECK(std::string(goldsrcext::svencoop::kSvenCoopPlayerMoveExtInterfaceName) == "SvenCoopServerExt_PlayerMove_001");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopPlayerMoveExtInterfaceName) == "SvenCoopServerExt_PlayerMove_002");
 
     class CMockPlayerMoveExt final : public ISvenCoopPlayerMoveExt
     {
@@ -1028,7 +1143,7 @@ int TestDownloadExtAbiAndBaseInterface()
 
     int              stepCalls = 0;
     const HookHandle stepH     = pmPtr->RegisterPlayStepSoundHook(
-        [](IHookChain<void, playermove_s*, int, float, bool>* chain, void* ud, playermove_s* pm, int stepType, float vol, bool isJump) noexcept
+        [](IHookChain<void, playermove_s*, int, float, bool>* chain, void* ud, playermove_s* pm, int stepType, float vol, bool isJump)
         {
             ++(*static_cast<int*>(ud));
             chain->CallNext(pm, stepType, vol, isJump);
@@ -1048,7 +1163,7 @@ int TestDownloadExtAbiAndBaseInterface()
                   "ISvenCoopEntityHooksExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<ISvenCoopEntityHooksExt>,
                   "ISvenCoopEntityHooksExt must be a pure virtual interface");
-    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityHooksExtInterfaceName) == "SvenCoopServerExt_EntityHooks_001");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityHooksExtInterfaceName) == "SvenCoopServerExt_EntityHooks_002");
 
     class CMockEntityHooksExt final : public ISvenCoopEntityHooksExt
     {
@@ -1186,7 +1301,7 @@ int TestDownloadExtAbiAndBaseInterface()
     CHECK(static_cast<void*>(ehBase) == static_cast<void*>(ehPtr));
 
     const HookHandle relH = ehPtr->RegisterEntityRelationshipHook(
-        [](IHookChain<int, void*, void*, bool>*, void*, void*, void*, bool) noexcept { return 4; },
+        [](IHookChain<int, void*, void*, bool>*, void*, void*, void*, bool) { return 4; },
         nullptr);
     CHECK(relH != kInvalidHookHandle);
     CHECK(ehMock.TriggerRelationship(nullptr, nullptr, false) == 4);
@@ -1379,8 +1494,8 @@ int TestDownloadExtAbiAndBaseInterface()
     ISvenCoopEntityOpExt* opSven = static_cast<ISvenCoopEntityOpExt*>(opRoot);
     CHECK(static_cast<void*>(opRoot) == static_cast<void*>(opBase));
     CHECK(static_cast<void*>(opBase) == static_cast<void*>(opSven));
-    CHECK(std::string(goldsrcext::kGoldSrcEntityOpExtInterfaceName) == "GoldSrcServerExt_EntityOp_001");
-    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityOpExtInterfaceName) == "SvenCoopServerExt_EntityOp_001");
+    CHECK(std::string(goldsrcext::kGoldSrcEntityOpExtInterfaceName) == "GoldSrcServerExt_EntityOp_002");
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopEntityOpExtInterfaceName) == "SvenCoopServerExt_EntityOp_002");
 
     edict_s* const fakeEnt = opMock.fakeEdict;
     CHECK(opBase->PrivateDataToEdict(nullptr) == nullptr);
@@ -1433,7 +1548,7 @@ int TestDownloadExtAbiAndBaseInterface()
 
     int              mapInitCalls = 0;
     const HookHandle mapInitH     = asPtr->RegisterMapInitHook(
-        [](IHookChain<bool>* chain, void* ud) noexcept
+        [](IHookChain<bool>* chain, void* ud)
         {
             ++(*static_cast<int*>(ud));
             return chain->CallNext();
@@ -1620,7 +1735,7 @@ void ReplaceTempEntAddCallback(IHookChain<void, double, double, double, tempent_
                                tempent_s**    ppFree,
                                tempent_s**    ppActive,
                                TempEntAddFn   pfnAdd,
-                               TempEntSoundFn pfnSound) noexcept
+                               TempEntSoundFn pfnSound)
 {
     chain->CallNext(frametime, clientTime, gravity, ppFree, ppActive, pfnAdd == &CountTempEntAdd ? &ReplacementTempEntAdd : pfnAdd, pfnSound);
 }
@@ -1667,7 +1782,7 @@ void ObserveTxferCallback(IHookChain<void, entity_state_s*, const entity_state_s
                           clientdata_s*         pcd,
                           const clientdata_s*   ppcd,
                           weapon_data_s*        wd,
-                          const weapon_data_s*  pwd) noexcept
+                          const weapon_data_s*  pwd)
 {
     chain->CallNext(ps, pps, pcd, ppcd, wd, pwd);
     g_txferSeenWeapon = wd[s_PredictedWeapon].m_iId;
@@ -1744,7 +1859,7 @@ int TestClientUIContracts()
                   "RenderSessionEvent must be a 32-bit value");
 
     CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
-    CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_005");
+    CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_006");
 
     // The native HUD: the engine's service for plugins and what a client DLL provides for it.
     using goldsrcext::IGoldSrcClientNativeHud;
@@ -1781,7 +1896,7 @@ int TestClientUIContracts()
                       static_cast<std::uint32_t>(VoiceTweakControl::MicBoost) == 2,
                   "VoiceTweakControl must number the controls as HLSDK's VoiceTweakControl");
 
-    CHECK(std::string(goldsrcext::kGoldSrcVoiceTweakExtInterfaceName) == "GoldSrcClientExt_VoiceTweak_001");
+    CHECK(std::string(goldsrcext::kGoldSrcVoiceTweakExtInterfaceName) == "GoldSrcClientExt_VoiceTweak_002");
 
     // The GameUI: hooks around the engine's calls into IGameUI and IGameConsole, and the suppression of its panels.
     using goldsrcext::IGoldSrcGameConsoleExt;
@@ -1803,10 +1918,10 @@ int TestClientUIContracts()
     static_assert(sizeof(goldsrcext::NativeGameUISuppressionHandle) == sizeof(std::uint64_t),
                   "NativeGameUISuppressionHandle must be a 64-bit value");
 
-    CHECK(std::string(goldsrcext::kGoldSrcBaseUIExtInterfaceName) == "GoldSrcClientExt_BaseUI_002");
-    CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_002");
-    CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_002");
-    CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_001");
+    CHECK(std::string(goldsrcext::kGoldSrcBaseUIExtInterfaceName) == "GoldSrcClientExt_BaseUI_003");
+    CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_003");
+    CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_003");
+    CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_002");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
@@ -1824,7 +1939,7 @@ int TestClientUIContracts()
     KeyState state{'w', 0};
 
     const HookHandle handle = keyEvent.Register(
-        [](IHookChain<int, int, int, const char*>* chain, void* userData, int down, int keynum, const char* binding) noexcept -> int
+        [](IHookChain<int, int, int, const char*>* chain, void* userData, int down, int keynum, const char* binding) -> int
         {
             auto* s = static_cast<KeyState*>(userData);
             ++s->seenKeys;
@@ -1856,6 +1971,10 @@ int main()
         return 1;
     if (TestReentrancyAndSelfModification() != 0)
         return 1;
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+    if (TestFrameAbortUnwindsThroughHooks() != 0)
+        return 1;
+#endif
     if (TestDownloadExtAbiAndBaseInterface() != 0)
         return 1;
     if (TestPluginContract() != 0)

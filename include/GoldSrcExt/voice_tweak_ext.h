@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcVoiceTweakExtInterfaceName = "GoldSrcClientExt_VoiceTweak_001";
+inline constexpr const char* kGoldSrcVoiceTweakExtInterfaceName = "GoldSrcClientExt_VoiceTweak_002";
 
 // The voice controls, as HLSDK's VoiceTweakControl numbers them.
 enum class VoiceTweakControl : std::uint32_t
@@ -24,9 +24,8 @@ enum class VoiceTweakControl : std::uint32_t
 };
 
 // Client-side service through which a plugin's own voice settings use the engine's voice controls, as GameUI's voice
-// page does through the client's legacy IVoiceTweak table (cl_enginefuncs_s::pVoiceTweak). Plugins call these instead
-// of that table: starting and ending the voice test tell the client DLL (HUD_VoiceStatus), and the host runs the engine
-// code behind them as engine code a plugin called (see Host Frame Aborts in README.md).
+// page does through the client's legacy IVoiceTweak table (cl_enginefuncs_s::pVoiceTweak). Starting and ending the
+// voice test tell the client DLL (HUD_VoiceStatus).
 //
 // Where the engine has no mixer for the microphone (HLND2T on Linux), the volume and the boost set nothing. On a
 // dedicated server the voice test does not start.
@@ -38,7 +37,8 @@ enum class VoiceTweakControl : std::uint32_t
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - All methods are noexcept.
+// - Methods are noexcept, except StartVoiceTweakMode() and EndVoiceTweakMode(), whose calls into the client DLL may
+//   abort the frame (see Host Frame Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcVoiceTweakExt : public ::IBaseInterface
@@ -47,11 +47,11 @@ public:
     ~IGoldSrcVoiceTweakExt() noexcept override = default;
 
     // Starts the voice test: the player's voice is echoed back without being sent to the server. Returns false when it
-    // did not start: the engine has no voice (voice_enable 0), is testing already, or the frame is ending.
-    virtual bool StartVoiceTweakMode() noexcept = 0;
+    // did not start: the engine has no voice (voice_enable 0) or is testing already.
+    virtual bool StartVoiceTweakMode() = 0;
 
     // Ends the voice test.
-    virtual void EndVoiceTweakMode() noexcept = 0;
+    virtual void EndVoiceTweakMode() = 0;
 
     virtual void  SetControlFloat(VoiceTweakControl control, float value) noexcept = 0;
     virtual float GetControlFloat(VoiceTweakControl control) noexcept             = 0;

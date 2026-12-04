@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcGameUIExtInterfaceName = "GoldSrcClientExt_GameUI_002";
+inline constexpr const char* kGoldSrcGameUIExtInterfaceName = "GoldSrcClientExt_GameUI_003";
 
 // Client-side whole-function hooks around the engine's calls into GameUI's IGameUI ("GameUI007").
 //

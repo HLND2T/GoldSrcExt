@@ -33,7 +33,7 @@ namespace svencoop
 {
 
 // Interface name passed to the Sven Co-op server DLL's CreateInterface factory.
-inline constexpr const char* kSvenCoopAngelScriptExtInterfaceName = "SvenCoopServerExt_AngelScript_001";
+inline constexpr const char* kSvenCoopAngelScriptExtInterfaceName = "SvenCoopServerExt_AngelScript_002";
 
 // ABI-neutral function/method pointer descriptor for AngelScript registration.
 // Avoids passing compiler/build-dependent asSFuncPtr across DLL boundaries
@@ -57,6 +57,7 @@ struct ASDictIteratorStorage
 };
 
 // Lifecycle notification callback signatures.
+// Declared noexcept: the callbacks call only noexcept methods (see Host Frame Aborts in README.md).
 using ASDocInitCallbackFn             = void (*)(CASDocumentation* docs, void* userData) noexcept;
 using ASDirInitCallbackFn             = void (*)(CASDirectoryList* dirList, void* userData) noexcept;
 using ASScriptBuilderDefineCallbackFn = void (*)(CScriptBuilder* builder, void* userData) noexcept;

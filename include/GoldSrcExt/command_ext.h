@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcCommandExtInterfaceName = "GoldSrcExt_Command_001";
+inline constexpr const char* kGoldSrcCommandExtInterfaceName = "GoldSrcExt_Command_002";
 
 // Whole-function hook around the engine's run of a console command: the function the engine, the client DLL or the
 // game DLL registered for a command name (Cmd_AddCommand, pfnAddCommand), once the command line has been tokenized,
