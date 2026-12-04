@@ -20,6 +20,7 @@
 #include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
 #include <GoldSrcExt/user_message_ext.h>
+#include <GoldSrcExt/voice_tweak_ext.h>
 
 #include <cstddef>
 #include <iostream>
@@ -1764,6 +1765,23 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcNativeHudExtInterfaceName) == "GoldSrcClientExt_NativeHud_001");
     CHECK(std::string(goldsrcext::kGoldSrcClientNativeHudInterfaceName) == "GoldSrcClientDll_NativeHud_001");
+
+    // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
+    using goldsrcext::IGoldSrcVoiceTweakExt;
+    using goldsrcext::VoiceTweakControl;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcVoiceTweakExt>,
+                  "IGoldSrcVoiceTweakExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcVoiceTweakExt>,
+                  "IGoldSrcVoiceTweakExt must be a pure virtual interface");
+    static_assert(sizeof(VoiceTweakControl) == sizeof(std::uint32_t),
+                  "VoiceTweakControl must be a 32-bit value");
+    static_assert(static_cast<std::uint32_t>(VoiceTweakControl::MicrophoneVolume) == 0 &&
+                      static_cast<std::uint32_t>(VoiceTweakControl::OtherSpeakerScale) == 1 &&
+                      static_cast<std::uint32_t>(VoiceTweakControl::MicBoost) == 2,
+                  "VoiceTweakControl must number the controls as HLSDK's VoiceTweakControl");
+
+    CHECK(std::string(goldsrcext::kGoldSrcVoiceTweakExtInterfaceName) == "GoldSrcClientExt_VoiceTweak_001");
 
     // The GameUI: hooks around the engine's calls into IGameUI and IGameConsole, and the suppression of its panels.
     using goldsrcext::IGoldSrcGameConsoleExt;
