@@ -48,8 +48,9 @@ dispatches; plugins keep the rest:
 - **Through a hook chain**: an abort raised by the original, or by engine code a hook callback reaches through a hooked
   engine path or an interface method of these contracts, unwinds that engine code at once and is held by the host.
   The callback returns normally, and the host resumes the abort after the chain returns. The engine has already shut
-  the server and the client down, as after any disconnect; once an abort is held, `CallNext` / `CallOriginal` run no
-  engine code and return a default value.
+  the server and the client down, as after any disconnect. Once an abort is held, `CallOriginal` and the original at
+  the end of `CallNext` run no engine code and return a default value; the later hooks `CallNext` reaches still run
+  and may return another value, so a callback cannot take the result of `CallNext` as success.
 - **Aborts a host cannot resume**: behind a path that cannot unwind (for example a console print, which the engine
   calls from `noexcept` code), the host reports the abort and drops it.
 - **Direct engine calls from a callback are not covered**: do not call an engine function that can raise
