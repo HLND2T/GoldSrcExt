@@ -1785,6 +1785,7 @@ int TestClientUIContracts()
     static_assert(sizeof(goldsrcext::NativeGameUISuppressionHandle) == sizeof(std::uint64_t),
                   "NativeGameUISuppressionHandle must be a 64-bit value");
 
+    CHECK(std::string(goldsrcext::kGoldSrcBaseUIExtInterfaceName) == "GoldSrcClientExt_BaseUI_002");
     CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_002");
     CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_002");
     CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_001");

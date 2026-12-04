@@ -13,7 +13,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_001";
+inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_002";
 
 // Client-side whole-function hooks around the engine's own IBaseUI implementation ("BaseUI001"), the layer that
 // loads vgui2, GameUI and the client DLL's VGUI2 interface and paints the VGUI2 panel tree.
@@ -145,6 +145,13 @@ public:
         std::int32_t         altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterShowConsoleHook(HookHandle handle) noexcept = 0;
+
+    // BaseUI_002: show and hide the GameUI as IBaseUI::ActivateGameUI and HideGameUI do, through their hooks, for a
+    // plugin's own GameUI (GameUI's menu calls them the same way). Plugins call these instead of the engine's IBaseUI:
+    // the host runs the engine code behind them as engine code a plugin called (see Host Frame Aborts in README.md).
+    virtual void ActivateGameUI() noexcept = 0;
+
+    virtual void HideGameUI() noexcept = 0;
 };
 
 } // namespace goldsrcext

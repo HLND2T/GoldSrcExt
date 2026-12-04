@@ -10,7 +10,7 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/hook_chain.h` — Pure ABI hook chain types (`HookHandle`, `HookAltitude`, `IHookChain<Ret, Args...>`, `HookCallbackFn<Ret, Args...>`).
 - `GoldSrcExt/hook_chain_host.h` — Header-only host-side dispatcher (`CHookChainHost<Ret, Args...>`) supporting descending altitude ordering, FIFO tie-breaking, `CallNext` / `CallOriginal`, and reentrancy-safe registration/unregistration.
 - `GoldSrcExt/plugin.h` — `IGoldSrcPlugin` (`"GoldSrcExtPlugin_001"`), the interface a plugin module exposes through its own `CreateInterface` (`Load` / `Unload`, with `PluginLoadInfo` and `PluginLoadResult`), and `IGoldSrcPluginHost` (`"GoldSrcExtPluginHost_001"`), provided by the host that loads the plugins listed in its plugin manifests: install root, game directory, the two plugins directories, dedicated-server flag and the `CreateInterface` factories of the plugins loaded so far. Both derive from `::IBaseInterface`.
-- `GoldSrcExt/base_ui_ext.h` — `IGoldSrcBaseUIExt` (`"GoldSrcClientExt_BaseUI_001"`), deriving from `::IBaseInterface`, providing client-side whole-function hooks around the engine's own `IBaseUI` implementation (`Initialize`, `Start`, `Shutdown`, `Key_Event`, `CallEngineSurfaceAppHandler`, `Paint`, `HideGameUI`, `ActivateGameUI`, `HideConsole`, `ShowConsole`) and the SDL major version of the events it passes on.
+- `GoldSrcExt/base_ui_ext.h` — `IGoldSrcBaseUIExt` (`"GoldSrcClientExt_BaseUI_002"`), deriving from `::IBaseInterface`, providing client-side whole-function hooks around the engine's own `IBaseUI` implementation (`Initialize`, `Start`, `Shutdown`, `Key_Event`, `CallEngineSurfaceAppHandler`, `Paint`, `HideGameUI`, `ActivateGameUI`, `HideConsole`, `ShowConsole`), the SDL major version of the events it passes on, and `ActivateGameUI` / `HideGameUI`, which show and hide the GameUI for a plugin.
 - `GoldSrcExt/game_ui_ext.h` — `IGoldSrcGameUIExt` (`"GoldSrcClientExt_GameUI_002"`), deriving from `::IBaseInterface`, providing whole-function hooks around the engine's calls into GameUI's `IGameUI` (`RunFrame`, `IsGameUIActive`, `HasExclusiveInput`, `ConnectToServer`, `DisconnectFromServer`, `OnDisconnectFromServer`, `LoadingStarted`, `LoadingFinished`, `StartProgressBar`, `ContinueProgressBar`, `StopProgressBar`, `SetProgressBarStatusText`, `SetSecondaryProgressBar`, `SetSecondaryProgressBarText`).
 - `GoldSrcExt/game_console_ext.h` — `IGoldSrcGameConsoleExt` (`"GoldSrcClientExt_GameConsole_002"`), deriving from `::IBaseInterface`, providing whole-function hooks around the engine's calls into GameUI's console `IGameConsole` (`Activate`, `Hide`, `Clear`, `IsConsoleVisible`, and `Printf` / `DPrintf` with the text already formatted), and `EnumerateHistory`, the text printed on it since GameUI loaded or the console was last cleared.
 - `GoldSrcExt/native_game_ui_ext.h` — `IGoldSrcNativeGameUIExt` (`"GoldSrcClientExt_NativeGameUI_001"`), deriving from `::IBaseInterface`, through which a plugin that shows a GameUI of its own keeps all of GameUI's panels hidden and without input with counted suppression handles, GameUI's logic running on.
@@ -54,9 +54,10 @@ dispatches; plugins keep the rest:
   calls from `noexcept` code), the host reports the abort and drops it.
 - **Direct engine calls from a callback are not covered**: do not call an engine function that can raise
   `Host_Error` / `Host_EndGame` directly from a hook callback, through a legacy function table or interface (for
-  example `pfnPrecacheModel` with a model not precached after loading). The abort would unwind into the plugin's
-  `noexcept` frame and terminate the process. Interface methods of these contracts are `noexcept`: a host holds any
-  abort raised behind one, so plugins may call them.
+  example `pfnPrecacheModel` with a model not precached after loading, or the engine's `IBaseUI`: show and hide the
+  GameUI through `IGoldSrcBaseUIExt` instead). The abort would unwind into the plugin's `noexcept` frame and
+  terminate the process. Interface methods of these contracts are `noexcept`: a host holds any abort raised behind
+  one, so plugins may call them.
 - **`CallOriginal` of an enclosing chain**: a hook may keep the `IHookChain` of an enclosing dispatch and call its
   `CallOriginal` from a nested one, but that original sees the engine state of the innermost call (for a command, the
   arguments and source of the inner command); for a nested dispatch of the same chain, it runs the innermost
