@@ -45,16 +45,22 @@ GoldSrc engines abort the current frame on `Host_Error` / `Host_EndGame`. A nati
 engine's own stack, which must never cross a plugin's `noexcept` hook callback. A host keeps that rule for what it
 dispatches; plugins keep the rest:
 
-- **Through a hook chain**: an abort raised by the original or by anything a hook callback calls through a hooked
-  engine path is held by the host. The callback returns normally (`CallNext` / `CallOriginal` return a default value
-  once the original was cut short), and the host resumes the abort after the chain returns.
+- **Through a hook chain**: an abort raised by the original, or by engine code a hook callback reaches through a hooked
+  engine path or an interface method of these contracts, unwinds that engine code at once and is held by the host.
+  The callback returns normally, and the host resumes the abort after the chain returns. The engine has already shut
+  the server and the client down, as after any disconnect; once an abort is held, `CallNext` / `CallOriginal` run no
+  engine code and return a default value.
+- **Aborts a host cannot resume**: behind a path that cannot unwind (for example a console print, which the engine
+  calls from `noexcept` code), the host reports the abort and drops it.
 - **Direct engine calls from a callback are not covered**: do not call an engine function that can raise
-  `Host_Error` / `Host_EndGame` (for example `pfnPrecacheModel` with a model not precached after loading) directly from
-  a hook callback. The abort would unwind into the plugin's `noexcept` frame and terminate the process. Interface
-  methods of these contracts are `noexcept`: a host holds any abort raised behind one, so plugins may call them.
+  `Host_Error` / `Host_EndGame` directly from a hook callback, through a legacy function table or interface (for
+  example `pfnPrecacheModel` with a model not precached after loading). The abort would unwind into the plugin's
+  `noexcept` frame and terminate the process. Interface methods of these contracts are `noexcept`: a host holds any
+  abort raised behind one, so plugins may call them.
 - **`CallOriginal` of an enclosing chain**: a hook may keep the `IHookChain` of an enclosing dispatch and call its
   `CallOriginal` from a nested one, but that original sees the engine state of the innermost call (for a command, the
-  arguments and source of the inner command).
+  arguments and source of the inner command); for a nested dispatch of the same chain, it runs the innermost
+  dispatch's original.
 
 ## CMake Usage
 
