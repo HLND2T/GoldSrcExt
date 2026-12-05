@@ -1627,12 +1627,12 @@ public:
 
 CMockPluginHost g_mockPluginHost;
 
-::IBaseInterface* MockHostFactory(const char* name, int* returnCode)
+void* MockHostFactory(const char* name, int* returnCode)
 {
     const bool found = name && std::string(name) == goldsrcext::kGoldSrcPluginHostInterfaceName;
     if (returnCode)
         *returnCode = found ? 0 : 1;
-    return found ? &g_mockPluginHost : nullptr;
+    return found ? static_cast<goldsrcext::IGoldSrcPluginHost*>(&g_mockPluginHost) : nullptr;
 }
 
 int TestPluginContract()
@@ -1658,6 +1658,12 @@ int TestPluginContract()
                   "PluginLoadInfo must hold exactly three pointers");
     static_assert(sizeof(PluginLoadResult) == sizeof(std::int32_t),
                   "PluginLoadResult must be a 32-bit value");
+    // Valve's CreateInterfaceFn as the engine declares it, so the host passes its factories without converting them.
+    static_assert(std::is_same_v<goldsrcext::InterfaceFactoryFn, void* (*)(const char*, int*)>,
+                  "InterfaceFactoryFn must return void*");
+
+    CHECK(std::string(goldsrcext::kGoldSrcPluginInterfaceName) == "GoldSrcExtPlugin_002");
+    CHECK(std::string(goldsrcext::kGoldSrcPluginHostInterfaceName) == "GoldSrcExtPluginHost_002");
 
     CMockPlugin       plugin;
     ::IBaseInterface* pluginBase = &plugin;
@@ -1918,7 +1924,7 @@ int TestClientUIContracts()
     static_assert(sizeof(goldsrcext::NativeGameUISuppressionHandle) == sizeof(std::uint64_t),
                   "NativeGameUISuppressionHandle must be a 64-bit value");
 
-    CHECK(std::string(goldsrcext::kGoldSrcBaseUIExtInterfaceName) == "GoldSrcClientExt_BaseUI_003");
+    CHECK(std::string(goldsrcext::kGoldSrcBaseUIExtInterfaceName) == "GoldSrcClientExt_BaseUI_004");
     CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_003");
     CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_003");
     CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_002");

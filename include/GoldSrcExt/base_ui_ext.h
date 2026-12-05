@@ -13,7 +13,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_003";
+inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_BaseUI_004";
 
 // Client-side whole-function hooks around the engine's own IBaseUI implementation ("BaseUI001"), the layer that
 // loads vgui2, GameUI and the client DLL's VGUI2 interface and paints the VGUI2 panel tree.
@@ -30,8 +30,8 @@ inline constexpr const char* kGoldSrcBaseUIExtInterfaceName = "GoldSrcClientExt_
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - Methods are noexcept, except ActivateGameUI() and HideGameUI(), whose engine code may abort the frame (see Host
-//   Frame Aborts in README.md).
+// - Methods are noexcept, except ActivateGameUI() and HideGameUI(), which do not abort the frame either (see Host Frame
+//   Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcBaseUIExt : public ::IBaseInterface
@@ -44,7 +44,8 @@ public:
     // -------------------------------------------------------------------------
 
     // Hook around IBaseUI::Initialize(CreateInterfaceFn* factories, int count): loads vgui2 and GameUI and
-    // collects their factories. `factories` holds `count` factories, the engine's first.
+    // collects their factories. `factories` holds `count` factories, the engine's first. BaseUI_004: they are the
+    // engine's own, of the type InterfaceFactoryFn names.
     virtual HookHandle RegisterInitializeHook(
         HookCallbackFn<void, InterfaceFactoryFn*, int> callback,
         void*                                          userData,
@@ -148,8 +149,8 @@ public:
     virtual bool UnregisterShowConsoleHook(HookHandle handle) noexcept = 0;
 
     // BaseUI_002: show and hide the GameUI as IBaseUI::ActivateGameUI and HideGameUI do, through their hooks, for a
-    // plugin's own GameUI (GameUI's menu calls them the same way). An abort of the frame raised by the engine code
-    // behind them unwinds through the plugin (see Host Frame Aborts in README.md).
+    // plugin's own GameUI (GameUI's menu calls them the same way). The host does not abort the frame while it runs
+    // them, so a plugin calls them from any of its code (see Host Frame Aborts in README.md).
     virtual void ActivateGameUI() = 0;
 
     virtual void HideGameUI() = 0;

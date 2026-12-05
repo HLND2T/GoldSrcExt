@@ -8,14 +8,16 @@ namespace goldsrcext
 {
 
 // Interface name a plugin module exposes through its exported CreateInterface function.
-inline constexpr const char* kGoldSrcPluginInterfaceName = "GoldSrcExtPlugin_001";
+inline constexpr const char* kGoldSrcPluginInterfaceName = "GoldSrcExtPlugin_002";
 
 // Interface name passed to the host's CreateInterface factory (PluginLoadInfo::hostFactory).
-inline constexpr const char* kGoldSrcPluginHostInterfaceName = "GoldSrcExtPluginHost_001";
+inline constexpr const char* kGoldSrcPluginHostInterfaceName = "GoldSrcExtPluginHost_002";
 
-// Binary layout of Valve's CreateInterfaceFn. SDKs declare its return type as either
-// IBaseInterface* or void*; both are a single pointer, so cast between them where needed.
-using InterfaceFactoryFn = ::IBaseInterface* (*)(const char* name, int* returnCode);
+// Valve's CreateInterfaceFn as the engine declares it, returning void*. The host's factory, the factories the BaseUI
+// Initialize hooks receive and the CreateInterface a plugin module exports are called through this type, so they
+// return void* too: a factory declared to return IBaseInterface*, as some SDKs declare CreateInterfaceFn, has another
+// function type.
+using InterfaceFactoryFn = void* (*)(const char* name, int* returnCode);
 
 // Result of IGoldSrcPlugin::Load().
 enum class PluginLoadResult : std::int32_t

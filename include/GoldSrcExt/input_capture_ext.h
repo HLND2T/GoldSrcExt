@@ -45,8 +45,8 @@ enum InputCaptureFlags : std::uint32_t
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - Queries are noexcept. AcquireInputCapture() and ReleaseInputCapture() run the engine code that takes or returns
-//   the mouse, which may abort the frame (see Host Frame Aborts in README.md), and are not.
+// - Queries are noexcept. AcquireInputCapture() and ReleaseInputCapture() are not, but do not abort the frame either
+//   (see Host Frame Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcInputCaptureExt : public ::IBaseInterface
