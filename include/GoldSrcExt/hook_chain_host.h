@@ -34,6 +34,8 @@ public:
     using ChainType    = IHookChain<Ret, Args...>;
     using CallbackType = HookCallbackFn<Ret, Args...>;
     using OriginalFn   = Ret (*)(Args...);
+    // An original that also receives the context its caller passed to InvokeWithOriginalContext().
+    using OriginalWithContextFn = Ret (*)(void* context, Args...);
 
     CHookChainHost() noexcept = default;
 
@@ -175,15 +177,26 @@ public:
     // Dispatch using an explicit original function for this invocation.
     Ret InvokeWithOriginal(OriginalFn original, Args... args)
     {
-        if (m_entries.empty())
-            return CallOriginalImpl(original, args...);
+        return Dispatch(Original{original, nullptr, nullptr}, args...);
+    }
 
-        CDispatchGuard guard(*this);
-        CFrame         rootFrame(*this, original, 0);
-        return rootFrame.CallNext(args...);
+    // Dispatch using an explicit original function that also receives context, for an original that needs state of
+    // this invocation the hooks' arguments do not carry. The hooks do not see the context, and a nested dispatch
+    // passes its own.
+    Ret InvokeWithOriginalContext(OriginalWithContextFn original, void* context, Args... args)
+    {
+        return Dispatch(Original{nullptr, original, context}, args...);
     }
 
 private:
+    // The original of one dispatch: a plain function, or one that receives the caller's context.
+    struct Original
+    {
+        OriginalFn            function            = nullptr;
+        OriginalWithContextFn functionWithContext = nullptr;
+        void*                 context             = nullptr;
+    };
+
     struct Entry
     {
         HookHandle    handle   = kInvalidHookHandle;
@@ -201,10 +214,23 @@ private:
         return lhs.order < rhs.order;
     }
 
-    static Ret CallOriginalImpl(OriginalFn original, Args... args)
+    Ret Dispatch(const Original& original, Args... args)
     {
-        if (original)
-            return original(args...);
+        if (m_entries.empty())
+            return CallOriginalImpl(original, args...);
+
+        CDispatchGuard guard(*this);
+        CFrame         rootFrame(*this, original, 0);
+        return rootFrame.CallNext(args...);
+    }
+
+    static Ret CallOriginalImpl(const Original& original, Args... args)
+    {
+        if (original.functionWithContext)
+            return original.functionWithContext(original.context, args...);
+
+        if (original.function)
+            return original.function(args...);
 
         if constexpr (std::is_void_v<Ret>)
             return;
@@ -274,7 +300,7 @@ private:
     class CFrame final : public ChainType
     {
     public:
-        CFrame(CHookChainHost& host, OriginalFn original, std::size_t startIndex) noexcept :
+        CFrame(CHookChainHost& host, const Original& original, std::size_t startIndex) noexcept :
             m_host(host),
             m_original(original),
             m_startIndex(startIndex)
@@ -304,7 +330,7 @@ private:
 
     private:
         CHookChainHost&   m_host;
-        OriginalFn        m_original;
+        const Original    m_original;
         const std::size_t m_startIndex;
     };
 

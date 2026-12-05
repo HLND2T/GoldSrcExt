@@ -69,6 +69,32 @@ int AddOriginal(int a, int b)
     return a + b;
 }
 
+// Adds the int its context points to.
+int AddWithContextOriginal(void* context, int a, int b)
+{
+    return a + b + *static_cast<int*>(context);
+}
+
+// Dispatches the host once more with its own context before forwarding, as a hook that dispatches another message.
+struct NestedContextDispatch
+{
+    CHookChainHost<int, int, int>* host        = nullptr;
+    int*                           context     = nullptr;
+    int                            innerResult = 0;
+    bool                           dispatched  = false;
+};
+
+int DispatchNestedThenForward(IHookChain<int, int, int>* chain, void* userData, int a, int b)
+{
+    auto* nested = static_cast<NestedContextDispatch*>(userData);
+    if (!nested->dispatched)
+    {
+        nested->dispatched  = true;
+        nested->innerResult = nested->host->InvokeWithOriginalContext(&AddWithContextOriginal, nested->context, 1, 1);
+    }
+    return chain->CallNext(a, b);
+}
+
 struct TraceContext
 {
     std::vector<std::string>* log  = nullptr;
@@ -384,6 +410,30 @@ int TestCallOriginalAndRepeatedCallNext()
     CHECK(repeated == 12);
     const std::vector<std::string> expectedRepeated = {"call_next_twice", "inner", "inner"};
     CHECK(log == expectedRepeated);
+
+    return 0;
+}
+
+int TestOriginalContext()
+{
+    CHookChainHost<int, int, int> host;
+    int                           outer = 100;
+
+    // Without hooks the original gets the context directly.
+    CHECK(host.InvokeWithOriginalContext(&AddWithContextOriginal, &outer, 2, 3) == 105);
+
+    // CallOriginal passes it as CallNext does: (2 + 3 + 100) + (20 + 30 + 100) = 255.
+    std::vector<std::string> log;
+    host.Register(&CallOriginalTwiceCallback, &log, kAltitudeNormal);
+    CHECK(host.InvokeWithOriginalContext(&AddWithContextOriginal, &outer, 2, 3) == 255);
+
+    // A nested dispatch passes its own context, and the outer original still gets the outer one.
+    host.Clear();
+    int                   inner = 10;
+    NestedContextDispatch nested{&host, &inner};
+    host.Register(&DispatchNestedThenForward, &nested, kAltitudeNormal);
+    CHECK(host.InvokeWithOriginalContext(&AddWithContextOriginal, &outer, 2, 3) == 105);
+    CHECK(nested.innerResult == 12);
 
     return 0;
 }
@@ -1974,6 +2024,8 @@ int main()
     if (TestSuppressionAndReturnValueTransformation() != 0)
         return 1;
     if (TestCallOriginalAndRepeatedCallNext() != 0)
+        return 1;
+    if (TestOriginalContext() != 0)
         return 1;
     if (TestReentrancyAndSelfModification() != 0)
         return 1;
