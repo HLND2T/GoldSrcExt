@@ -9,8 +9,8 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/base_interface.h` — Adapts Valve's `::IBaseInterface` across HLSDK, HLND2T, GoldSrcSDK, and standalone builds via `__has_include(<interface.h>)` (with an explicit `GOLDSRCEXT_INTERFACE_HEADER` override and a standalone layout-compatible fallback).
 - `GoldSrcExt/hook_chain.h` — Pure ABI hook chain types (`HookHandle`, `HookAltitude`, `IHookChain<Ret, Args...>`, `HookCallbackFn<Ret, Args...>`).
 - `GoldSrcExt/hook_chain_host.h` — Header-only host-side dispatcher (`CHookChainHost<Ret, Args...>`) supporting descending altitude ordering, FIFO tie-breaking, `CallNext` / `CallOriginal`, and reentrancy-safe registration/unregistration.
-- `GoldSrcExt/plugin.h` — `IGoldSrcPlugin` (`"GoldSrcExtPlugin_001"`), the interface a plugin module exposes through its own `CreateInterface` (`Load` / `Unload`, with `PluginLoadInfo` and `PluginLoadResult`), and `IGoldSrcPluginHost` (`"GoldSrcExtPluginHost_001"`), provided by the host that loads the plugins listed in its plugin manifests: install root, game directory, the two plugins directories, dedicated-server flag and the `CreateInterface` factories of the plugins loaded so far. Both derive from `::IBaseInterface`.
-- `GoldSrcExt/base_ui_ext.h` — `IGoldSrcBaseUIExt` (`"GoldSrcClientExt_BaseUI_003"`), deriving from `::IBaseInterface`, providing client-side whole-function hooks around the engine's own `IBaseUI` implementation (`Initialize`, `Start`, `Shutdown`, `Key_Event`, `CallEngineSurfaceAppHandler`, `Paint`, `HideGameUI`, `ActivateGameUI`, `HideConsole`, `ShowConsole`), the SDL major version of the events it passes on, and `ActivateGameUI` / `HideGameUI`, which show and hide the GameUI for a plugin.
+- `GoldSrcExt/plugin.h` — `IGoldSrcPlugin` (`"GoldSrcExtPlugin_002"`), the interface a plugin module exposes through its own `CreateInterface` (`Load` / `Unload`, with `PluginLoadInfo` and `PluginLoadResult`), and `IGoldSrcPluginHost` (`"GoldSrcExtPluginHost_002"`), provided by the host that loads the plugins listed in its plugin manifests: install root, game directory, the two plugins directories, dedicated-server flag and the `CreateInterface` factories of the plugins loaded so far. Both derive from `::IBaseInterface`.
+- `GoldSrcExt/base_ui_ext.h` — `IGoldSrcBaseUIExt` (`"GoldSrcClientExt_BaseUI_004"`), deriving from `::IBaseInterface`, providing client-side whole-function hooks around the engine's own `IBaseUI` implementation (`Initialize`, `Start`, `Shutdown`, `Key_Event`, `CallEngineSurfaceAppHandler`, `Paint`, `HideGameUI`, `ActivateGameUI`, `HideConsole`, `ShowConsole`), the SDL major version of the events it passes on, and `ActivateGameUI` / `HideGameUI`, which show and hide the GameUI for a plugin.
 - `GoldSrcExt/game_ui_ext.h` — `IGoldSrcGameUIExt` (`"GoldSrcClientExt_GameUI_003"`), deriving from `::IBaseInterface`, providing whole-function hooks around the engine's calls into GameUI's `IGameUI` (`RunFrame`, `IsGameUIActive`, `HasExclusiveInput`, `ConnectToServer`, `DisconnectFromServer`, `OnDisconnectFromServer`, `LoadingStarted`, `LoadingFinished`, `StartProgressBar`, `ContinueProgressBar`, `StopProgressBar`, `SetProgressBarStatusText`, `SetSecondaryProgressBar`, `SetSecondaryProgressBarText`).
 - `GoldSrcExt/game_console_ext.h` — `IGoldSrcGameConsoleExt` (`"GoldSrcClientExt_GameConsole_003"`), deriving from `::IBaseInterface`, providing whole-function hooks around the engine's calls into GameUI's console `IGameConsole` (`Activate`, `Hide`, `Clear`, `IsConsoleVisible`, and `Printf` / `DPrintf` with the text already formatted), and `EnumerateHistory`, the text printed on it since GameUI loaded or the console was last cleared.
 - `GoldSrcExt/native_game_ui_ext.h` — `IGoldSrcNativeGameUIExt` (`"GoldSrcClientExt_NativeGameUI_002"`), deriving from `::IBaseInterface`, through which a plugin that shows a GameUI of its own keeps all of GameUI's panels hidden and without input with counted suppression handles, GameUI's logic running on.
@@ -35,7 +35,7 @@ All public headers live under `include/GoldSrcExt/`:
 ## ABI & Portability Guarantees
 
 - **C++17, zero STL across binary boundaries**: virtual interfaces pass only primitive types, pointers, opaque handles, and plain function pointers.
-- **No RTTI required; host frame aborts unwind through plugins**: all headers compile cleanly under both default settings and `-fno-exceptions -fno-rtti`. A host aborts its frame by throwing through hook callbacks and the methods not declared `noexcept`, so a plugin is built with C++ exceptions enabled (see [Host Frame Aborts](#host-frame-aborts)).
+- **No RTTI required; host frame aborts unwind through plugins**: all headers compile cleanly under both default settings and `-fno-exceptions -fno-rtti`. A host aborts its frame by throwing through hook callbacks and the methods not declared `noexcept`, except where it does not abort, so a plugin is built with C++ exceptions enabled (see [Host Frame Aborts](#host-frame-aborts)).
 - **Whole-function hooks only**: portable contracts never encode mid-function instruction offsets or binary-specific patch points.
 - **Strict interface versioning**: once an interface version string (e.g. `GoldSrcServerExt_Download_001`) is published, existing virtual slots and signatures are frozen. Breaking changes require a new version string.
 - **Per-module, per-function backend selection**: plugins query the host module's `CreateInterface` first and fall back to legacy gamedata/inline-hook bridges only when the host does not expose the interface.
@@ -47,12 +47,29 @@ exception of its own and catching it where the frame starts. The abort unwinds e
 whether it belongs to the engine, the game DLL or a plugin: after it, only destructors run. The engine has already
 shut the server and the client down, as after any disconnect.
 
-From a plugin, these calls can abort the frame:
+Only some of the engine's work aborts: running a console command, reading the server's messages, running the server
+and the game DLL code it calls, playing a demo and loading a map. From a plugin, these calls can abort the frame:
 
-- `CallNext` and `CallOriginal` of a hook chain, and so every hook callback (`HookCallbackFn` is not `noexcept`);
-- methods of these contracts not declared `noexcept` (each interface lists them). A `noexcept` method never aborts;
+- `CallNext` and `CallOriginal` of a hook chain, and so every hook callback (`HookCallbackFn` is not `noexcept`), except
+  where the host does not abort (below);
+- methods of these contracts not declared `noexcept` (each interface lists them), except the client UI services below.
+  A `noexcept` method never aborts;
 - engine functions called directly through a legacy function table or interface (`enginefuncs_t`, `cl_enginefuncs`,
   the engine's `IBaseUI`), for example `pfnPrecacheModel` with a model not precached after loading.
+
+The host does not abort the frame while it updates the screen (drawing the view, the HUD and the VGUI2 panels, and
+running the GameUI and VGUI2 frames from `IBaseUI::Paint`, also for the loading progress), prints to the console, or runs
+these client UI services:
+
+- `IGoldSrcBaseUIExt::ActivateGameUI` and `HideGameUI`;
+- `IGoldSrcInputCaptureExt::AcquireInputCapture` and `ReleaseInputCapture`;
+- `IGoldSrcNativeGameUIExt::AcquireNativeGameUISuppression` and `ReleaseNativeGameUISuppression`;
+- `IGoldSrcVoiceTweakExt::StartVoiceTweakMode` and `EndVoiceTweakMode`.
+
+None of the work that aborts runs there, so the hooks and plugin code the host runs there see no abort, and a plugin
+calls these services from any of its code, as it calls a `noexcept` method. Should an abort be raised there all the same
+(by a game DLL whose server a disconnect on the screen shuts down), the host ends the process with a fatal error
+instead of unwinding.
 
 A plugin:
 
@@ -64,14 +81,14 @@ A plugin:
 - **Does not swallow an abort**: a `catch (...)` that does not rethrow lets the engine run on after it has shut the
   game down. The host's abort types do not derive from `std::exception`, so `catch (const std::exception&)` is safe.
 - **Calls nothing that can abort from destructors and from callbacks declared `noexcept`** (render session, console
-  history, AngelScript registration and module discard), only `noexcept` methods: an abort that reaches one of them
-  ends the process.
+  history, AngelScript registration and module discard), only methods that do not abort: an abort that reaches one of
+  them ends the process.
 - **Keeps the abort out of code that cannot unwind it**: C code built without unwind tables, or a library or script VM
   that catches every exception. Make the calls that can abort outside such code, for example by queuing them until it
   returns.
 
-A host catches the abort only where its frame starts, and where a frame cannot unwind it (for example a console
-print, which the engine calls from `noexcept` code); there it reports the abort and drops it.
+A host catches the abort only where its frame starts, and where a frame cannot unwind it (for example a step of the
+cleanup before an abort, which must not stop the cleanup); there it reports the abort and drops it.
 
 A hook may keep the `IHookChain` of an enclosing dispatch and call its `CallOriginal` from a nested one, but that
 original sees the engine state of the innermost call (for a command, the arguments and source of the inner command);

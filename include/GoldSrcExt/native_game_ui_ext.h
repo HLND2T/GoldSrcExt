@@ -36,8 +36,8 @@ inline constexpr NativeGameUISuppressionHandle kInvalidNativeGameUISuppressionHa
 // - Derives from ::IBaseInterface for full compatibility with Valve's
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members and no STL types.
-// - IsNativeGameUISuppressed() is noexcept. Acquiring and releasing a suppression run the engine code that hides and
-//   shows the panels, which may abort the frame (see Host Frame Aborts in README.md), and are not.
+// - IsNativeGameUISuppressed() is noexcept. Acquiring and releasing a suppression are not, but do not abort the frame
+//   either (see Host Frame Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class IGoldSrcNativeGameUIExt : public ::IBaseInterface
