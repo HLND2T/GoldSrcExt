@@ -33,7 +33,7 @@ namespace svencoop
 {
 
 // Interface name passed to the Sven Co-op server DLL's CreateInterface factory.
-inline constexpr const char* kSvenCoopAngelScriptExtInterfaceName = "SvenCoopServerExt_AngelScript_002";
+inline constexpr const char* kSvenCoopAngelScriptExtInterfaceName = "SvenCoopServerExt_AngelScript_003";
 
 // ABI-neutral function/method pointer descriptor for AngelScript registration.
 // Avoids passing compiler/build-dependent asSFuncPtr across DLL boundaries
@@ -73,7 +73,10 @@ using ASScriptBuilderDefineCallbackFn = void (*)(CScriptBuilder* builder, void* 
 //   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
 // - Pure virtual interface with no data members, no STL types, and no
 //   compiler-dependent asSFuncPtr across the binary boundary.
-// - All methods are noexcept.
+// - All methods are noexcept, except the ones that run script code: CallHookV,
+//   CallCallableV, DictSet, DictGet and DictIterGetValue (which run the copy,
+//   assignment and cast methods of script classes). The host lets a frame abort
+//   raised in the script leave through them (see Host Frame Aborts in README.md).
 // - Existing virtual slots and signatures under a published interface version
 //   string are frozen; breaking changes require a new version string.
 class ISvenCoopAngelScriptExt : public ::IBaseInterface
@@ -245,7 +248,7 @@ public:
     virtual bool CallHookV(
         CASHook*     hook,
         int          argCount,
-        std::va_list args) noexcept = 0;
+        std::va_list args) = 0;
 
     virtual CASFunction* CreateCASFunction(
         asIScriptFunction* scriptFunc,
@@ -255,7 +258,7 @@ public:
     virtual bool CallCallableV(
         CASFunction* callable,
         int          argCount,
-        std::va_list args) noexcept = 0;
+        std::va_list args) = 0;
 
     // Releases a CASFunction inside the host module's own allocator.
     virtual void ReleaseCASFunction(CASFunction* callable) noexcept = 0;
@@ -288,8 +291,8 @@ public:
     virtual CScriptDictionary* DictCreate(asIScriptEngine* engine) noexcept                                            = 0;
     virtual void               DictAddRef(CScriptDictionary* dict) noexcept                                            = 0;
     virtual void               DictRelease(CScriptDictionary* dict) noexcept                                           = 0;
-    virtual void               DictSet(CScriptDictionary* dict, const CString* key, const void* val, int typeId) noexcept = 0;
-    virtual bool               DictGet(CScriptDictionary* dict, const CString* key, void* val, int typeId) noexcept    = 0;
+    virtual void               DictSet(CScriptDictionary* dict, const CString* key, const void* val, int typeId)       = 0;
+    virtual bool               DictGet(CScriptDictionary* dict, const CString* key, void* val, int typeId)             = 0;
     virtual bool               DictExists(CScriptDictionary* dict, const CString* key) noexcept                        = 0;
     virtual bool               DictIsEmpty(CScriptDictionary* dict) noexcept                                           = 0;
     virtual std::uint32_t      DictGetSize(CScriptDictionary* dict) noexcept                                           = 0;
@@ -299,7 +302,7 @@ public:
     virtual void           DictBegin(CScriptDictionary* dict, ASDictIteratorStorage* outIter) noexcept                    = 0;
     virtual void           DictEnd(CScriptDictionary* dict, ASDictIteratorStorage* outIter) noexcept                      = 0;
     virtual bool           DictIterNotEqual(const ASDictIteratorStorage* lhs, const ASDictIteratorStorage* rhs) noexcept  = 0;
-    virtual bool           DictIterGetValue(const ASDictIteratorStorage* iter, void* outVal, int typeId) noexcept         = 0;
+    virtual bool           DictIterGetValue(const ASDictIteratorStorage* iter, void* outVal, int typeId)                  = 0;
     virtual const CString* DictIterGetKey(const ASDictIteratorStorage* iter) noexcept                                     = 0;
     virtual void           DictIterIncrement(ASDictIteratorStorage* iter) noexcept                                        = 0;
 
