@@ -56,9 +56,17 @@ public:
 
     // Takes what `flags` names (InputCaptureFlags) from the game until ReleaseInputCapture(). Takes effect before
     // it returns. Returns kInvalidInputCaptureHandle when `flags` is zero or has unknown bits, or on failure.
+    //
+    // When no other capture holds the mouse, taking it deactivates the client DLL's mouse before this returns, which
+    // can run the client DLL and the hooks on it. They can call back into the caller (a hook that shows the GameUI,
+    // for example) while the caller does not have the handle yet: a caller that acquires again from there holds two
+    // captures. The captures are already updated then, so acquiring and releasing from there is allowed.
     virtual InputCaptureHandle AcquireInputCapture(std::uint32_t flags) = 0;
 
     // Releases a capture. Returns true if the handle was active and is now released.
+    //
+    // Releasing the last capture that holds the mouse can activate the client DLL's mouse before this returns, with
+    // the same callbacks as in AcquireInputCapture().
     virtual bool ReleaseInputCapture(InputCaptureHandle handle) = 0;
 
     // InputCaptureFlags currently taken by all captures together.
