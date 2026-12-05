@@ -803,7 +803,19 @@ int TestDownloadExtAbiAndBaseInterface()
     static_assert(sizeof(ASDictIteratorStorage) == sizeof(void*) * 2,
                   "ASDictIteratorStorage must hold two pointers");
 
-    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptExtInterfaceName) == "SvenCoopServerExt_AngelScript_002");
+    // The methods that run script code let a host frame abort raised in the script through.
+    static_assert(!noexcept(std::declval<ISvenCoopAngelScriptExt&>().CallHookV(nullptr, 0, std::declval<std::va_list&>())),
+                  "ISvenCoopAngelScriptExt::CallHookV must let a host frame abort through");
+    static_assert(!noexcept(std::declval<ISvenCoopAngelScriptExt&>().CallCallableV(nullptr, 0, std::declval<std::va_list&>())),
+                  "ISvenCoopAngelScriptExt::CallCallableV must let a host frame abort through");
+    static_assert(!noexcept(std::declval<ISvenCoopAngelScriptExt&>().DictSet(nullptr, nullptr, nullptr, 0)),
+                  "ISvenCoopAngelScriptExt::DictSet must let a host frame abort through");
+    static_assert(!noexcept(std::declval<ISvenCoopAngelScriptExt&>().DictGet(nullptr, nullptr, nullptr, 0)),
+                  "ISvenCoopAngelScriptExt::DictGet must let a host frame abort through");
+    static_assert(!noexcept(std::declval<ISvenCoopAngelScriptExt&>().DictIterGetValue(nullptr, nullptr, 0)),
+                  "ISvenCoopAngelScriptExt::DictIterGetValue must let a host frame abort through");
+
+    CHECK(std::string(goldsrcext::svencoop::kSvenCoopAngelScriptExtInterfaceName) == "SvenCoopServerExt_AngelScript_003");
 
     class CMockSvenCoopASExt final : public ISvenCoopAngelScriptExt
     {
@@ -849,9 +861,9 @@ int TestDownloadExtAbiAndBaseInterface()
         asITypeInfo*      GetTypeInfoByName(const char*) noexcept override { return nullptr; }
 
         CASHook*     RegisterHook(const char*, int, std::uint8_t, std::uint8_t, const char*, const char*, const char*) noexcept override { return nullptr; }
-        bool         CallHookV(CASHook*, int, std::va_list) noexcept override { return false; }
+        bool         CallHookV(CASHook*, int, std::va_list) override { return false; }
         CASFunction* CreateCASFunction(asIScriptFunction*, CASModule*, bool) noexcept override { return nullptr; }
-        bool         CallCallableV(CASFunction*, int, std::va_list) noexcept override { return false; }
+        bool         CallCallableV(CASFunction*, int, std::va_list) override { return false; }
         void         ReleaseCASFunction(CASFunction*) noexcept override {}
         bool         RefCountedInternalRelease(void*) noexcept override { return false; }
 
@@ -866,8 +878,8 @@ int TestDownloadExtAbiAndBaseInterface()
         CScriptDictionary* DictCreate(asIScriptEngine*) noexcept override { return nullptr; }
         void               DictAddRef(CScriptDictionary*) noexcept override {}
         void               DictRelease(CScriptDictionary*) noexcept override {}
-        void               DictSet(CScriptDictionary*, const CString*, const void*, int) noexcept override {}
-        bool               DictGet(CScriptDictionary*, const CString*, void*, int) noexcept override { return false; }
+        void               DictSet(CScriptDictionary*, const CString*, const void*, int) override {}
+        bool               DictGet(CScriptDictionary*, const CString*, void*, int) override { return false; }
         bool               DictExists(CScriptDictionary*, const CString*) noexcept override { return false; }
         bool               DictIsEmpty(CScriptDictionary*) noexcept override { return true; }
         std::uint32_t      DictGetSize(CScriptDictionary*) noexcept override { return 0; }
@@ -876,7 +888,7 @@ int TestDownloadExtAbiAndBaseInterface()
         void               DictBegin(CScriptDictionary*, ASDictIteratorStorage*) noexcept override {}
         void               DictEnd(CScriptDictionary*, ASDictIteratorStorage*) noexcept override {}
         bool               DictIterNotEqual(const ASDictIteratorStorage*, const ASDictIteratorStorage*) noexcept override { return false; }
-        bool               DictIterGetValue(const ASDictIteratorStorage*, void*, int) noexcept override { return false; }
+        bool               DictIterGetValue(const ASDictIteratorStorage*, void*, int) override { return false; }
         const CString*     DictIterGetKey(const ASDictIteratorStorage*) noexcept override { return nullptr; }
         void               DictIterIncrement(ASDictIteratorStorage*) noexcept override {}
 

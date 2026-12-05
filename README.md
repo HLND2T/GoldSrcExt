@@ -26,7 +26,7 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/game_dll_proxy_host.h` — `IGameDllProxyHost` (`"GoldSrcServerExt_GameDllProxyHost_001"`), deriving from `::IBaseInterface`, allowing game-DLL proxy loaders such as Metamod to register the real mod DLL handle and path without legacy PE/ELF export-table patching.
 - `GoldSrcExt/server_physics_ext.h` — `IGoldSrcServerPhysicsExt` (`"GoldSrcServerExt_Physics_002"`), deriving from `::IBaseInterface`, providing whole-function physics/push/movevars hook chains, precached model & frametime queries, and `TestEntityPositionEx` without exposing private `areanode_t` layouts.
 - `GoldSrcExt/entity_op_ext.h` — `IGoldSrcEntityOpExt` (`"GoldSrcServerExt_EntityOp_002"`), deriving from `::IBaseInterface`, providing portable server-side polymorphic entity operations (`Precache`, `TraceAttack`, `TakeDamage`, `TakeHealth`, `Killed`, `Respawn`, `Use`, `IsPlayer`, `IsAlive`, `PrivateDataToEdict`) via `edict_s*` handles without private `CBaseEntity` layouts or vtable indices.
-- `GoldSrcExt/svencoop/server/angelscript_ext.h` — `goldsrcext::svencoop::ISvenCoopAngelScriptExt` (`"SvenCoopServerExt_AngelScript_002"`), deriving from `::IBaseInterface`, exposing Sven Co-op server AngelScript lifecycle callbacks, API registration, hook/callable dispatch, and container helpers without private symbol scanning or `asSFuncPtr` layout coupling.
+- `GoldSrcExt/svencoop/server/angelscript_ext.h` — `goldsrcext::svencoop::ISvenCoopAngelScriptExt` (`"SvenCoopServerExt_AngelScript_003"`), deriving from `::IBaseInterface`, exposing Sven Co-op server AngelScript lifecycle callbacks, API registration, hook/callable dispatch, and container helpers without private symbol scanning or `asSFuncPtr` layout coupling.
 - `GoldSrcExt/svencoop/server/angelscript_module_ext.h` — `goldsrcext::svencoop::ISvenCoopAngelScriptModuleExt` (`"SvenCoopServerExt_AngelScriptModule_001"`), deriving from `::IBaseInterface`, notifying plugins before a script module is discarded so they can release references to its functions and types; optional on legacy bridges.
 - `GoldSrcExt/svencoop/server/playermove_ext.h` — `goldsrcext::svencoop::ISvenCoopPlayerMoveExt` (`"SvenCoopServerExt_PlayerMove_002"`), deriving from `::IBaseInterface`, providing whole-function `PlayStepSound` and `PM_PlaySoundFX_SERVER` hooks without private `CPlayerMove` member offsets.
 - `GoldSrcExt/svencoop/server/entity_hooks_ext.h` — `goldsrcext::svencoop::ISvenCoopEntityHooksExt` (`"SvenCoopServerExt_EntityHooks_002"`), deriving from `::IBaseInterface`, providing whole-function hooks for `TraceAttack`, breakable damage/death, player damage/healing, entity relationship, and grapple target classification without vtable patching or private entity member offsets.
@@ -85,7 +85,10 @@ A plugin:
   them ends the process.
 - **Keeps the abort out of code that cannot unwind it**: C code built without unwind tables, or a library or script VM
   that catches every exception. Make the calls that can abort outside such code, for example by queuing them until it
-  returns.
+  returns. The AngelScript VM of an HLND2T Sven Co-op server is not such code: an abort raised in a function that a
+  plugin registers leaves the script, which cannot catch it, and comes out of the call that ran the script (for a
+  plugin, `CallHookV`, `CallCallableV` and the dictionary methods of `ISvenCoopAngelScriptExt` that are not
+  `noexcept`).
 
 A host catches the abort only where its frame starts, and where a frame cannot unwind it (for example a step of the
 cleanup before an abort, which must not stop the cleanup); there it reports the abort and drops it.
