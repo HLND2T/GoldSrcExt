@@ -14,6 +14,7 @@
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/server_physics_ext.h>
+#include <GoldSrcExt/standalone_view_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_module_ext.h>
 #include <GoldSrcExt/svencoop/server/entity_hooks_ext.h>
@@ -1990,6 +1991,31 @@ int TestClientUIContracts()
     CHECK(std::string(goldsrcext::kGoldSrcGameUIExtInterfaceName) == "GoldSrcClientExt_GameUI_003");
     CHECK(std::string(goldsrcext::kGoldSrcGameConsoleExtInterfaceName) == "GoldSrcClientExt_GameConsole_003");
     CHECK(std::string(goldsrcext::kGoldSrcNativeGameUIExtInterfaceName) == "GoldSrcClientExt_NativeGameUI_002");
+
+    // Standalone views: plain data crosses the interface, and the draw interface lives only inside its callback.
+    using goldsrcext::IGoldSrcStandaloneViewDraw;
+    using goldsrcext::IGoldSrcStandaloneViewExt;
+    using goldsrcext::StandaloneStudioModelDraw;
+    using goldsrcext::StandaloneViewCamera;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcStandaloneViewExt>,
+                  "IGoldSrcStandaloneViewExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcStandaloneViewExt>,
+                  "IGoldSrcStandaloneViewExt must be a pure virtual interface");
+    static_assert(std::is_abstract_v<IGoldSrcStandaloneViewDraw> && !std::is_destructible_v<IGoldSrcStandaloneViewDraw>,
+                  "IGoldSrcStandaloneViewDraw must be a pure virtual interface a plugin cannot destroy");
+    static_assert(std::is_standard_layout_v<StandaloneViewCamera> && std::is_trivially_copyable_v<StandaloneViewCamera>,
+                  "StandaloneViewCamera must be plain data");
+    static_assert(std::is_standard_layout_v<StandaloneStudioModelDraw> && std::is_trivially_copyable_v<StandaloneStudioModelDraw>,
+                  "StandaloneStudioModelDraw must be plain data");
+    static_assert(sizeof(goldsrcext::StandaloneViewHandle) == sizeof(std::uint64_t) &&
+                      sizeof(goldsrcext::StandaloneStudioModelHandle) == sizeof(std::uint64_t),
+                  "Standalone view and model handles must be 64-bit values");
+    static_assert(std::is_same_v<goldsrcext::StandaloneViewSetupFn, bool (*)(void*, StandaloneViewCamera*) noexcept> &&
+                      std::is_same_v<goldsrcext::StandaloneViewDrawFn, void (*)(void*, IGoldSrcStandaloneViewDraw*) noexcept>,
+                  "The standalone view callbacks must keep their published signatures");
+
+    CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_001");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
