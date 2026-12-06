@@ -107,7 +107,7 @@ using StandaloneViewDrawFn = void (*)(void* userData, IGoldSrcStandaloneViewDraw
 // inside the frame, which cannot abort there; they may not create or destroy views.
 //
 // A view's target is a render target the engine creates on the render session (see IGoldSrcRenderSessionExt) at the
-// view's size, and recreates with the session, so a plugin reads its id every frame (GetStandaloneViewTarget). Its
+// view's size, and recreates with the session, so a plugin reads its id every frame (GetViewRenderTarget). Its
 // content is premultiplied, with coverage in alpha.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
@@ -127,34 +127,34 @@ public:
     // Creates a view of width by height pixels (1 to the renderer's largest texture size), rendered every frame
     // through setup and draw. Returns kInvalidStandaloneViewHandle for an invalid size or callback, and from inside
     // a view's callbacks.
-    virtual StandaloneViewHandle CreateStandaloneView(std::uint32_t width,
-                                                      std::uint32_t height,
-                                                      StandaloneViewSetupFn setup,
-                                                      StandaloneViewDrawFn draw,
-                                                      void* userData) noexcept = 0;
+    virtual StandaloneViewHandle CreateView(std::uint32_t width,
+                                            std::uint32_t height,
+                                            StandaloneViewSetupFn setup,
+                                            StandaloneViewDrawFn draw,
+                                            void* userData) noexcept = 0;
 
     // Destroys a view and releases its target. Returns true if the handle was active and the view destroyed; false
     // from inside a view's callbacks.
-    virtual bool DestroyStandaloneView(StandaloneViewHandle view) noexcept = 0;
+    virtual bool DestroyView(StandaloneViewHandle view) noexcept = 0;
 
     // Changes the size of a view; its target is recreated at that size from the next frame. Returns false for an
     // invalid handle or size.
-    virtual bool ResizeStandaloneView(StandaloneViewHandle view, std::uint32_t width, std::uint32_t height) noexcept = 0;
+    virtual bool ResizeView(StandaloneViewHandle view, std::uint32_t width, std::uint32_t height) noexcept = 0;
 
     // The render target the view renders into, for the plugin's UI draws to sample. On HLND2T it is the asset id of
     // an AssetType::RenderTarget on the render bridge of IGoldSrcRenderSessionExt. Zero without a render session and
     // for an invalid handle. The target belongs to the view: a plugin never releases it.
-    virtual std::uint64_t GetStandaloneViewTarget(StandaloneViewHandle view) const noexcept = 0;
+    virtual std::uint64_t GetViewRenderTarget(StandaloneViewHandle view) const noexcept = 0;
 
     // Loads and validates a studio model by its game path (for example "models/player/gordon/gordon.mdl") for views
     // to draw. Load a model when it changes, not from a view's callbacks: loading reads the file. Returns
     // kInvalidStandaloneStudioModelHandle when the model is missing or invalid. Handles stay valid while the engine
     // runs.
-    virtual StandaloneStudioModelHandle LoadStandaloneStudioModel(const char* path) noexcept = 0;
+    virtual StandaloneStudioModelHandle LoadStudioModel(const char* path) noexcept = 0;
 
     // Loads the model the client draws for a player model name (the "model" user info, for example "gordon") as
-    // LoadStandaloneStudioModel does.
-    virtual StandaloneStudioModelHandle LoadStandalonePlayerModel(const char* name) noexcept = 0;
+    // LoadStudioModel does.
+    virtual StandaloneStudioModelHandle LoadPlayerModel(const char* name) noexcept = 0;
 };
 
 } // namespace goldsrcext
