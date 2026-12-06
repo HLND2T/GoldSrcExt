@@ -83,9 +83,9 @@ class IGoldSrcStandaloneViewDraw
 {
 public:
     // Draws a studio model with STUDIO_RENDER only: the client fires no events and copies no attachments, and its
-    // shadows (Counter-Strike's cl_shadows) are off. Returns false when nothing was drawn: an invalid model handle,
-    // or the client's renderer declined the model (for example Counter-Strike with cl_minmodels set, which picks no
-    // model for a player outside a team).
+    // shadows and team models (Counter-Strike's cl_shadows and cl_minmodels) are off, so a player is drawn with the
+    // given model. Returns false when nothing was drawn: an invalid model handle, or the client's renderer declined
+    // the model (for example a model outside the view).
     virtual bool DrawStudioModel(const StandaloneStudioModelDraw& draw) noexcept = 0;
 
 protected:
