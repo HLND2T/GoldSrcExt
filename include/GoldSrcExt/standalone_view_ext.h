@@ -85,11 +85,11 @@ public:
     // Draws a studio model with STUDIO_RENDER only: no events fire and no real entity gets attachments, and the
     // client's shadows and team models (Counter-Strike's cl_shadows and cl_minmodels) are off, so a player is drawn
     // with the given model. The engine draws it through the Studio V2 interface it negotiated with the client, or its
-    // own for a client without a studio interface; only a client that exports the legacy studio interface alone draws
-    // it through its StudioDrawPlayer or StudioDrawModel. The animation of a draw carries over to the draw of the same
-    // order among the view's draws in the next frame while it draws the same model, so draw a view's models in the same
-    // order every frame. Returns false when nothing was drawn: an invalid model handle, or the client hid or declined
-    // the model.
+    // own for a client without a studio interface; a client that exports only the legacy studio interface, or a draw
+    // that Studio V2 declines, is drawn through the client's StudioDrawPlayer or StudioDrawModel. The animation of a
+    // draw carries over to the draw of the same order among the view's draws in the next frame while it draws the same
+    // model, so draw a view's models in the same order every frame. Returns false when nothing was drawn: an invalid
+    // model handle, or the client hid or declined the model.
     virtual bool DrawStudioModel(const StandaloneStudioModelDraw& draw) noexcept = 0;
 
 protected:
