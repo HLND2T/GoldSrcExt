@@ -31,8 +31,8 @@ struct StandaloneViewCamera
     // 0 < nearDistance < farDistance.
     float nearDistance;
     float farDistance;
-    // The view's own clock in seconds, by which the client's studio renderer animates the view's models instead of
-    // the client's clock. Animation advances by the difference to the time of the view's previous frame.
+    // The view's own clock in seconds, by which the view's models are animated instead of by the client's clock.
+    // Animation advances by the difference to the time of the view's previous frame.
     double time;
 };
 
@@ -49,9 +49,9 @@ struct StandaloneStudioLighting
     float direction[3];
 };
 
-// A studio model a standalone view draws: the entity the client's studio renderer is handed, which the engine builds
-// from these values. The engine owns that entity, its state and the player information the renderer reads and writes
-// back, so a draw never touches a real entity or player.
+// A studio model a standalone view draws: the entity the engine builds from these values and draws. The engine owns
+// that entity, its state, its animation from frame to frame and the player information the client's studio code reads
+// (and a legacy studio renderer writes back), so a draw never touches a real entity or player.
 struct StandaloneStudioModelDraw
 {
     StandaloneStudioModelHandle model;
@@ -68,8 +68,8 @@ struct StandaloneStudioModelDraw
     std::uint8_t blending[2];
     std::int32_t body;
     std::int32_t skin;
-    // True draws a player through the client's StudioDrawPlayer, as the local player with the values below; false
-    // draws an ordinary model through StudioDrawModel.
+    // True draws a player as the client draws its players, as the local player with the values below; false draws an
+    // ordinary model.
     bool player;
     // Players only: the movement sequence the legs play (0 for none), and the remap colors (hues, 0..255).
     std::int32_t             gaitSequence;
@@ -82,10 +82,14 @@ struct StandaloneStudioModelDraw
 class IGoldSrcStandaloneViewDraw
 {
 public:
-    // Draws a studio model with STUDIO_RENDER only: the client fires no events and copies no attachments, and its
-    // shadows and team models (Counter-Strike's cl_shadows and cl_minmodels) are off, so a player is drawn with the
-    // given model. Returns false when nothing was drawn: an invalid model handle, or the client's renderer declined
-    // the model (for example a model outside the view).
+    // Draws a studio model with STUDIO_RENDER only: no events fire and no real entity gets attachments, and the
+    // client's shadows and team models (Counter-Strike's cl_shadows and cl_minmodels) are off, so a player is drawn
+    // with the given model. The engine draws it through the Studio V2 interface it negotiated with the client, or its
+    // own for a client without a studio interface; only a client that exports the legacy studio interface alone draws
+    // it through its StudioDrawPlayer or StudioDrawModel. The animation of a draw carries over to the draw of the same
+    // order among the view's draws in the next frame while it draws the same model, so draw a view's models in the same
+    // order every frame. Returns false when nothing was drawn: an invalid model handle, or the client hid or declined
+    // the model.
     virtual bool DrawStudioModel(const StandaloneStudioModelDraw& draw) noexcept = 0;
 
 protected:
