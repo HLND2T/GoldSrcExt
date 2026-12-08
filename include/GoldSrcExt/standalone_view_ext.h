@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_002";
+inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_003";
 
 // Opaque handle identifying a standalone view. Zero represents an invalid or destroyed one.
 using StandaloneViewHandle = std::uint64_t;
@@ -105,11 +105,13 @@ using StandaloneViewDrawFn = void (*)(void* userData, IGoldSrcStandaloneViewDraw
 
 // The pipeline a standalone view renders with, as the engine's r_pipeline selects one for its own views. Legacy draws
 // models with the lighting of each draw (StandaloneStudioModelDraw::lighting); ForwardPlus and PathTracing draw them in
-// the scene's physical light, which a standalone view has none of yet, so its models draw black.
+// the scene's physical light, which a standalone view has none of yet, so models drawn with those pipelines are black.
 enum class StandaloneRenderPipeline : std::uint32_t
 {
     kLegacy      = 0,
     kForwardPlus = 1,
+    // Path traced with the renderer's reference path tracer, accumulating while the camera and the models keep still.
+    // The view is opaque: where the camera sees no model it sees StandaloneViewCreateInfo::backgroundColor.
     kPathTracing = 2,
 };
 
@@ -126,12 +128,18 @@ enum class StandalonePipelineFallback : std::uint32_t
 // A view to create (see IGoldSrcStandaloneViewExt::CreateView).
 struct StandaloneViewCreateInfo
 {
-    // 1 to the renderer's largest texture size.
+    // Each of width and height is 1 to the renderer's largest texture size.
     std::uint32_t width;
     std::uint32_t height;
 
     StandaloneRenderPipeline   pipeline;
     StandalonePipelineFallback fallback;
+
+    // The PathTracing pipeline only: the linear radiance, finite and not negative, the camera sees where it sees no
+    // model, directly or through mirrors and glass. It lights nothing, and the view's exposure and tone mapping apply
+    // to it, so its displayed color is not exactly this one. The other pipelines ignore it and leave the target
+    // transparent there.
+    float backgroundColor[3];
 
     StandaloneViewSetupFn setup;
     StandaloneViewDrawFn  draw;
@@ -148,7 +156,7 @@ struct StandaloneViewCreateInfo
 //
 // A view's target is a render target the engine creates on the render session (see IGoldSrcRenderSessionExt) at the
 // view's size, and recreates with the session, so a plugin reads its id every frame (GetViewRenderTarget). Its
-// content is premultiplied, with coverage in alpha.
+// content is premultiplied, with coverage in alpha; a PathTracing view covers all of it.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
 //
@@ -165,8 +173,8 @@ public:
     ~IGoldSrcStandaloneViewExt() noexcept override = default;
 
     // Creates a view of info's size, rendered every frame with info's pipeline through its setup and draw, or with
-    // its fallback (see GetViewPipeline). Returns kInvalidStandaloneViewHandle for an invalid size, pipeline, fallback
-    // or callback, and from inside a view's callbacks.
+    // its fallback (see GetViewPipeline). Returns kInvalidStandaloneViewHandle for an invalid size, pipeline, fallback,
+    // background color or callback, and from inside a view's callbacks.
     virtual StandaloneViewHandle CreateView(const StandaloneViewCreateInfo& info) noexcept = 0;
 
     // Destroys a view and releases its target. Returns true if the handle was active and the view destroyed; false
@@ -184,9 +192,10 @@ public:
 
     // Sets *pipeline to the pipeline the view renders with: the one it asked for when the renderer can render it, the
     // Legacy pipeline when it cannot and the view falls back to it. The engine resolves it once per render session,
-    // when the view first renders. Returns false, leaving *pipeline unchanged, for an invalid handle or pointer, before
-    // the pipeline is resolved, and when the view is not rendered for want of its pipeline. The PathTracing pipeline
-    // cannot render standalone views yet.
+    // when the view first renders. Returns false, leaving *pipeline unchanged, when:
+    // - the handle or the pointer is invalid;
+    // - the pipeline is not resolved yet;
+    // - the view is not rendered for want of its pipeline.
     virtual bool GetViewPipeline(StandaloneViewHandle view, StandaloneRenderPipeline* pipeline) const noexcept = 0;
 
     // Loads and validates a studio model by its game path (for example "models/player/gordon/gordon.mdl") for views

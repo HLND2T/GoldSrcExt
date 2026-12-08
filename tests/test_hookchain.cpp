@@ -2019,7 +2019,7 @@ int TestClientUIContracts()
                       std::is_same_v<goldsrcext::StandaloneViewDrawFn, void (*)(void*, IGoldSrcStandaloneViewDraw*) noexcept>,
                   "The standalone view callbacks must keep their published signatures");
 
-    CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_002");
+    CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_003");
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
