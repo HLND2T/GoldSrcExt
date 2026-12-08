@@ -135,11 +135,11 @@ struct StandaloneViewCreateInfo
     StandaloneRenderPipeline   pipeline;
     StandalonePipelineFallback fallback;
 
-    // The PathTracing pipeline only: the linear radiance, finite and not negative, the camera sees where it sees no
-    // model, directly or through mirrors and glass. It lights nothing, and the view's exposure and tone mapping apply
-    // to it, so its displayed color is not exactly this one. The other pipelines ignore it and leave the target
-    // transparent there.
-    float backgroundColor[3];
+    // The scene-linear radiance the camera of a PathTracing view sees where it sees no model, directly or only through
+    // mirrors and glass. It lights nothing, and the view's exposure and tone mapping apply to it, so its displayed
+    // color is not exactly this one. Every pipeline requires it to be finite and not negative; the other pipelines
+    // ignore it and leave the target transparent there.
+    float backgroundColor[3]{};
 
     StandaloneViewSetupFn setup;
     StandaloneViewDrawFn  draw;
