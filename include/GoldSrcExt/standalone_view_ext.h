@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_001";
+inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_002";
 
 // Opaque handle identifying a standalone view. Zero represents an invalid or destroyed one.
 using StandaloneViewHandle = std::uint64_t;
@@ -103,6 +103,42 @@ using StandaloneViewSetupFn = bool (*)(void* userData, StandaloneViewCamera* cam
 // Draws the content of a view for this frame through `draw`.
 using StandaloneViewDrawFn = void (*)(void* userData, IGoldSrcStandaloneViewDraw* draw) noexcept;
 
+// The pipeline a standalone view renders with, as the engine's r_pipeline selects one for its own views. Legacy draws
+// models with the lighting of each draw (StandaloneStudioModelDraw::lighting); ForwardPlus and PathTracing draw them in
+// the scene's physical light, which a standalone view has none of yet, so its models draw black.
+enum class StandaloneRenderPipeline : std::uint32_t
+{
+    kLegacy      = 0,
+    kForwardPlus = 1,
+    kPathTracing = 2,
+};
+
+// What a view renders with when the renderer cannot render the pipeline it asks for.
+enum class StandalonePipelineFallback : std::uint32_t
+{
+    // The view is not rendered: its target stays transparent.
+    kNone = 0,
+
+    // The view renders with the Legacy pipeline, which every renderer has.
+    kLegacy = 1,
+};
+
+// A view to create (see IGoldSrcStandaloneViewExt::CreateView).
+struct StandaloneViewCreateInfo
+{
+    // 1 to the renderer's largest texture size.
+    std::uint32_t width;
+    std::uint32_t height;
+
+    StandaloneRenderPipeline   pipeline;
+    StandalonePipelineFallback fallback;
+
+    StandaloneViewSetupFn setup;
+    StandaloneViewDrawFn  draw;
+    // The opaque pointer passed to setup and draw.
+    void* userData;
+};
+
 // Client-side service rendering views of a plugin's own models into render targets its UI then samples, such as a
 // player model preview in a menu. It works with or without a map loaded.
 //
@@ -128,14 +164,10 @@ class IGoldSrcStandaloneViewExt : public ::IBaseInterface
 public:
     ~IGoldSrcStandaloneViewExt() noexcept override = default;
 
-    // Creates a view of width by height pixels (1 to the renderer's largest texture size), rendered every frame
-    // through setup and draw. Returns kInvalidStandaloneViewHandle for an invalid size or callback, and from inside
-    // a view's callbacks.
-    virtual StandaloneViewHandle CreateView(std::uint32_t width,
-                                            std::uint32_t height,
-                                            StandaloneViewSetupFn setup,
-                                            StandaloneViewDrawFn draw,
-                                            void* userData) noexcept = 0;
+    // Creates a view of info's size, rendered every frame with info's pipeline through its setup and draw, or with
+    // its fallback (see GetViewPipeline). Returns kInvalidStandaloneViewHandle for an invalid size, pipeline, fallback
+    // or callback, and from inside a view's callbacks.
+    virtual StandaloneViewHandle CreateView(const StandaloneViewCreateInfo& info) noexcept = 0;
 
     // Destroys a view and releases its target. Returns true if the handle was active and the view destroyed; false
     // from inside a view's callbacks.
@@ -149,6 +181,13 @@ public:
     // an AssetType::RenderTarget on the render bridge of IGoldSrcRenderSessionExt. Zero without a render session and
     // for an invalid handle. The target belongs to the view: a plugin never releases it.
     virtual std::uint64_t GetViewRenderTarget(StandaloneViewHandle view) const noexcept = 0;
+
+    // Sets *pipeline to the pipeline the view renders with: the one it asked for when the renderer can render it, the
+    // Legacy pipeline when it cannot and the view falls back to it. The engine resolves it once per render session,
+    // when the view first renders. Returns false, leaving *pipeline unchanged, for an invalid handle or pointer, before
+    // the pipeline is resolved, and when the view is not rendered for want of its pipeline. The PathTracing pipeline
+    // cannot render standalone views yet.
+    virtual bool GetViewPipeline(StandaloneViewHandle view, StandaloneRenderPipeline* pipeline) const noexcept = 0;
 
     // Loads and validates a studio model by its game path (for example "models/player/gordon/gordon.mdl") for views
     // to draw. Load a model when it changes, not from a view's callbacks: loading reads the file. Returns
