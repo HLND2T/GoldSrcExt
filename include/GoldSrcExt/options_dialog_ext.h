@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcOptionsDialogExtInterfaceName = "GoldSrcClientExt_OptionsDialog_001";
+inline constexpr const char* kGoldSrcOptionsDialogExtInterfaceName = "GoldSrcClientExt_OptionsDialog_002";
 
 // The longest name of a check box of an IGoldSrcOptionsPage, in bytes without the terminator.
 inline constexpr std::uint32_t kMaxOptionsItemNameBytes = 64;
@@ -41,10 +41,22 @@ public:
     virtual bool IsItemChecked(const char* name) noexcept = 0;
 };
 
+// What a page's apply callback did with the check boxes.
+enum class OptionsPageApplyResult : std::uint32_t
+{
+    // They could not be taken: GameUI keeps them as changed, so the next apply calls the callback again, and does not
+    // restart.
+    Failed,
+    // They were taken.
+    Applied,
+    // They were taken, and the engine restarts to load them, as for GameUI's video page: GameUI sends `_restart` once
+    // the dialog's pages have applied, once for all of them.
+    Restart,
+};
+
 // Called when the options dialog applies its pages (OK or Apply) and this page's check boxes changed since the page was
-// added or last applied. Returns true for the engine to restart to take the change, as GameUI's video page does: GameUI
-// then sends `_restart`.
-using OptionsPageApplyFn = bool (*)(void* userData, IGoldSrcOptionsPage* page) noexcept;
+// added or last applied.
+using OptionsPageApplyFn = OptionsPageApplyResult (*)(void* userData, IGoldSrcOptionsPage* page) noexcept;
 
 // A page of a plugin. Strings are borrowed for the duration of IGoldSrcOptionsDialog::AddPage.
 struct OptionsPageDesc

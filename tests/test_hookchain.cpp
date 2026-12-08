@@ -2036,10 +2036,15 @@ int TestClientUIContracts()
                   "IGoldSrcOptionsPage must be a pure virtual interface deriving from ::IBaseInterface");
     static_assert(std::is_standard_layout_v<OptionsPageDesc> && std::is_trivially_copyable_v<OptionsPageDesc>,
                   "OptionsPageDesc must be plain data");
-    static_assert(std::is_same_v<goldsrcext::OptionsPageApplyFn, bool (*)(void*, IGoldSrcOptionsPage*) noexcept>,
+    static_assert(std::is_same_v<goldsrcext::OptionsPageApplyFn, goldsrcext::OptionsPageApplyResult (*)(void*, IGoldSrcOptionsPage*) noexcept>,
                   "OptionsPageApplyFn must keep its published signature");
+    static_assert(std::is_same_v<std::underlying_type_t<goldsrcext::OptionsPageApplyResult>, std::uint32_t> &&
+                      static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Failed) == 0 &&
+                      static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Applied) == 1 &&
+                      static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Restart) == 2,
+                  "OptionsPageApplyResult must keep its published values");
 
-    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_001");
+    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_002");
 
     // A dialog that records its pages' titles in order, and one page lent for each.
     class CRecordingPage final : public IGoldSrcOptionsPage
@@ -2073,9 +2078,9 @@ int TestClientUIContracts()
         CRecordingPage page;
     };
 
-    static constexpr goldsrcext::OptionsPageApplyFn pfnApply = [](void*, IGoldSrcOptionsPage*) noexcept -> bool
+    static constexpr goldsrcext::OptionsPageApplyFn pfnApply = [](void*, IGoldSrcOptionsPage*) noexcept -> goldsrcext::OptionsPageApplyResult
     {
-        return false;
+        return goldsrcext::OptionsPageApplyResult::Applied;
     };
 
     CHookChainHost<void, IGoldSrcOptionsDialog*> addPages(
