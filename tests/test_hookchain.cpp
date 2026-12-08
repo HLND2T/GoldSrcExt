@@ -11,6 +11,7 @@
 #include <GoldSrcExt/input_capture_ext.h>
 #include <GoldSrcExt/native_game_ui_ext.h>
 #include <GoldSrcExt/native_hud_ext.h>
+#include <GoldSrcExt/options_dialog_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/server_physics_ext.h>
@@ -2020,6 +2021,109 @@ int TestClientUIContracts()
                   "The standalone view callbacks must keep their published signatures");
 
     CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_003");
+
+    // The options dialog: GameUI lends the dialog and its pages to the hooks, which add their pages after GameUI's.
+    using goldsrcext::IGoldSrcOptionsDialog;
+    using goldsrcext::IGoldSrcOptionsDialogExt;
+    using goldsrcext::IGoldSrcOptionsPage;
+    using goldsrcext::OptionsPageDesc;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcOptionsDialogExt> && std::is_abstract_v<IGoldSrcOptionsDialogExt>,
+                  "IGoldSrcOptionsDialogExt must be a pure virtual interface deriving from ::IBaseInterface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcOptionsDialog> && std::is_abstract_v<IGoldSrcOptionsDialog>,
+                  "IGoldSrcOptionsDialog must be a pure virtual interface deriving from ::IBaseInterface");
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcOptionsPage> && std::is_abstract_v<IGoldSrcOptionsPage>,
+                  "IGoldSrcOptionsPage must be a pure virtual interface deriving from ::IBaseInterface");
+    static_assert(std::is_standard_layout_v<OptionsPageDesc> && std::is_trivially_copyable_v<OptionsPageDesc>,
+                  "OptionsPageDesc must be plain data");
+    static_assert(std::is_same_v<goldsrcext::OptionsPageApplyFn, bool (*)(void*, IGoldSrcOptionsPage*) noexcept>,
+                  "OptionsPageApplyFn must keep its published signature");
+
+    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_001");
+
+    // A dialog that records its pages' titles in order, and one page lent for each.
+    class CRecordingPage final : public IGoldSrcOptionsPage
+    {
+    public:
+        bool AddCheckItem(const char*, const char*, const char*, bool) noexcept override
+        {
+            return true;
+        }
+
+        bool IsItemChecked(const char*) noexcept override
+        {
+            return false;
+        }
+    };
+
+    class CRecordingDialog final : public IGoldSrcOptionsDialog
+    {
+    public:
+        IGoldSrcOptionsPage* AddPage(const OptionsPageDesc& desc) noexcept override
+        {
+            if (!desc.title || !desc.apply)
+                return nullptr;
+
+            titles += desc.title;
+            titles += ';';
+            return &page;
+        }
+
+        std::string    titles;
+        CRecordingPage page;
+    };
+
+    static constexpr goldsrcext::OptionsPageApplyFn pfnApply = [](void*, IGoldSrcOptionsPage*) noexcept -> bool
+    {
+        return false;
+    };
+
+    CHookChainHost<void, IGoldSrcOptionsDialog*> addPages(
+        [](IGoldSrcOptionsDialog* dialog)
+        {
+            OptionsPageDesc native;
+
+            native.title = "#GameUI_Video";
+            native.apply = pfnApply;
+            dialog->AddPage(native);
+        });
+
+    // What the plugin's hook got back from AddPage: a page for its page, none for a page without an apply callback.
+    struct PageResults
+    {
+        bool bPluginPage   = false;
+        bool bRejectedPage = false;
+    };
+
+    PageResults pageResults;
+
+    const HookHandle pagesHandle = addPages.Register(
+        [](IHookChain<void, IGoldSrcOptionsDialog*>* chain, void* userData, IGoldSrcOptionsDialog* dialog)
+        {
+            auto* results = static_cast<PageResults*>(userData);
+
+            chain->CallNext(dialog);
+
+            OptionsPageDesc plugin;
+
+            plugin.title         = "RmlUI";
+            plugin.apply         = pfnApply;
+            results->bPluginPage = dialog->AddPage(plugin) != nullptr;
+
+            OptionsPageDesc withoutApply;
+
+            withoutApply.title     = "None";
+            results->bRejectedPage = dialog->AddPage(withoutApply) == nullptr;
+        },
+        &pageResults);
+
+    CRecordingDialog dialog;
+
+    CHECK(pagesHandle != kInvalidHookHandle);
+    addPages.Invoke(&dialog);
+    CHECK(dialog.titles == "#GameUI_Video;RmlUI;");
+    CHECK(pageResults.bPluginPage);
+    CHECK(pageResults.bRejectedPage);
 
     // A Key_Event hook keeps a key from the game by reporting it handled without the original.
     struct KeyState
