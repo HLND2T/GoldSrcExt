@@ -171,7 +171,8 @@ struct StandaloneViewCreateInfo
     // The ways the view may render, from the most preferred to the least: 1 to kMaxStandaloneViewQualityTiers tiers,
     // which CreateView copies. The view renders with the first tier the renderer can render at the view's size (see
     // GetViewQualityTier), and not at all when it can render none, leaving its target transparent. A Legacy tier, which
-    // every renderer can render, is a fallback that always holds.
+    // every renderer that draws can render, is a fallback that always holds; a renderer that draws nothing (HLND2T's
+    // Dummy backend) can render no tier.
     const StandaloneViewQualityTier* tiers;
     std::uint32_t                    tierCount;
 
