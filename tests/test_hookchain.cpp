@@ -22,6 +22,7 @@
 #include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
 #include <GoldSrcExt/user_message_ext.h>
+#include <GoldSrcExt/video_ext.h>
 #include <GoldSrcExt/voice_tweak_ext.h>
 
 #include <cstddef>
