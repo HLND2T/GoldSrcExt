@@ -27,8 +27,8 @@ enum class VideoResult : std::uint32_t
     // The engine cannot play videos: it was built without video playback, or it is shutting down.
     kNotSupported = 1,
 
-    // A null pointer, a path that is empty or kMaxVideoPathBytes long or longer, an unknown source, a volume outside
-    // 0..1 or a negative time.
+    // A null pointer, a path that is empty or kMaxVideoPathBytes long or longer, an unknown source, a volume that is not
+    // a number from 0 to 1, or a negative time.
     kInvalidArgument = 2,
 
     // The handle is not one of a player that exists.
@@ -51,7 +51,8 @@ enum class VideoResult : std::uint32_t
     // The file could not be read or decoded past its start.
     kDecodeError = 9,
 
-    // The player was stopped, or could not decode on: it plays no more, and only DestroyPlayer is left to do with it.
+    // The player was stopped (see IGoldSrcVideoExt::Stop), or could not decode on: it plays no more, and only
+    // GetPlaybackInfo, GetVideoSurfaceAsset and DestroyPlayer are left to do with it.
     kPlayerStopped = 10,
 };
 
@@ -80,21 +81,26 @@ struct VideoOpenDesc
     bool loop;
     // Starts playing at once; otherwise the player starts paused on its first picture.
     bool autoPlay;
+    // The engine may mute every player whatever this says, such as when it was started without sound.
     bool muted;
-    // 0..1.
+    // From 0 to 1.
     float volume;
 };
 
 enum class VideoPlaybackState : std::uint32_t
 {
-    // Stopped by an allocation failure.
-    kIdle    = 0,
+    // Not open. A player a plugin holds is never idle: one that fails to open gives no handle.
+    kIdle = 0,
+
     kPlaying = 1,
     kPaused  = 2,
+
     // Stopped by IGoldSrcVideoExt::Stop.
     kStopped = 3,
+
     // Played to its end without looping.
     kEnded = 4,
+
     // Could not be decoded on; VideoPlaybackInfo::lastError tells why.
     kError = 5,
 };
@@ -110,7 +116,8 @@ struct VideoPlaybackInfo
     std::uint32_t width;
     std::uint32_t height;
 
-    // In nanoseconds: the length of the video (0 when the file does not tell), and the time of the picture shown.
+    // In nanoseconds: the length of the video (0 when the file does not tell), and where playback is in it, on the
+    // player's clock (its audio's when it has audio), which also advances between pictures and stops while paused.
     std::int64_t durationNs;
     std::int64_t currentTimeNs;
 
@@ -164,8 +171,10 @@ public:
     // Keeps showing the current picture.
     virtual VideoResult Pause(VideoPlayerHandle player) noexcept = 0;
 
-    // Stops decoding for good and closes the file: the video surface keeps the last picture, and the player plays no
-    // more (VideoResult::kPlayerStopped). Pause and Seek to 0 instead to play the video again later.
+    // Stops decoding for good and closes the file: the video surface keeps the last picture until the render session
+    // is recreated, which shows it black, and every later control of the player (Play, Pause, Stop, Seek, SetLooping,
+    // SetVolume, SetMuted) fails with VideoResult::kPlayerStopped. Pause and Seek to 0 instead to play the video again
+    // later.
     virtual VideoResult Stop(VideoPlayerHandle player) noexcept = 0;
 
     // Goes to timeNs nanoseconds from the start, keeping the player playing or paused (an ended player pauses there).
@@ -174,9 +183,11 @@ public:
 
     virtual VideoResult SetLooping(VideoPlayerHandle player, bool loop) noexcept = 0;
 
-    // volume is 0..1.
+    // volume is from 0 to 1.
     virtual VideoResult SetVolume(VideoPlayerHandle player, float volume) noexcept = 0;
 
+    // The engine may keep the player muted regardless (see VideoOpenDesc::muted); GetPlaybackInfo reports whether it
+    // is.
     virtual VideoResult SetMuted(VideoPlayerHandle player, bool muted) noexcept = 0;
 
     // Fills *info with the player's state; *info is left unchanged on failure.
