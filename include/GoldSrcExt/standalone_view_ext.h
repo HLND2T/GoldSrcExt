@@ -132,7 +132,8 @@ enum class StandalonePathTracingMode : std::uint32_t
 enum class StandaloneReconstruction : std::uint32_t
 {
     kNone = 0,
-    // ForwardPlus, and PathTracing in kRealtimeDenoised: renders at a smaller size and upscales to the view's.
+    // PathTracing in kRealtimeDenoised only: renders at a smaller size and upscales to the view's. Not for ForwardPlus
+    // yet, whose upscaling does not keep the coverage that leaves its target transparent where it shows no model.
     kSuperResolution = 1,
     // PathTracing in kRealtimeDenoised only: reconstructs the denoised image in place of the denoiser.
     kRayReconstruction = 2,
