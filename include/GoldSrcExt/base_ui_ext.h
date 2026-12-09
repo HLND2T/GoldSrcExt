@@ -105,6 +105,10 @@ public:
 
     // Hook around IBaseUI::Paint(int x, int y, int right, int bottom): runs the GameUI and VGUI2 frames and paints
     // the VGUI2 panel tree over the frame, once per rendered frame. Code after CallNext paints over VGUI2.
+    // right and bottom are the width and height of the output. x and y are 0 on HLND2T; original GoldSrc passes the
+    // window's position on the desktop in windowed mode. They are not where drawing starts: draws are in pixels of the
+    // output, with (0, 0) at its top left, so a plugin passes x and y on to CallNext and does not offset its draws by
+    // them.
     virtual HookHandle RegisterPaintHook(
         HookCallbackFn<void, int, int, int, int> callback,
         void*                                    userData,
