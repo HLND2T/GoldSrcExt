@@ -2012,8 +2012,13 @@ int TestClientUIContracts()
                   "StandaloneStudioModelDraw must be plain data");
     static_assert(std::is_standard_layout_v<goldsrcext::StandaloneViewCreateInfo> && std::is_trivially_copyable_v<goldsrcext::StandaloneViewCreateInfo>,
                   "StandaloneViewCreateInfo must be plain data");
-    static_assert(sizeof(goldsrcext::StandaloneRenderPipeline) == sizeof(std::uint32_t) && sizeof(goldsrcext::StandalonePipelineFallback) == sizeof(std::uint32_t),
-                  "The standalone view pipeline enums must be 32-bit values");
+    static_assert(sizeof(goldsrcext::StandaloneRenderPipeline) == sizeof(std::uint32_t) &&
+                      sizeof(goldsrcext::StandalonePathTracingMode) == sizeof(std::uint32_t) &&
+                      sizeof(goldsrcext::StandaloneReconstruction) == sizeof(std::uint32_t) &&
+                      sizeof(goldsrcext::StandaloneReconstructionQuality) == sizeof(std::uint32_t),
+                  "The standalone view quality tier enums must be 32-bit values");
+    static_assert(std::is_standard_layout_v<goldsrcext::StandaloneViewQualityTier> && std::is_trivially_copyable_v<goldsrcext::StandaloneViewQualityTier>,
+                  "StandaloneViewQualityTier must be plain data");
     static_assert(sizeof(goldsrcext::StandaloneViewHandle) == sizeof(std::uint64_t) &&
                       sizeof(goldsrcext::StandaloneStudioModelHandle) == sizeof(std::uint64_t),
                   "Standalone view and model handles must be 64-bit values");
@@ -2021,7 +2026,7 @@ int TestClientUIContracts()
                       std::is_same_v<goldsrcext::StandaloneViewDrawFn, void (*)(void*, IGoldSrcStandaloneViewDraw*) noexcept>,
                   "The standalone view callbacks must keep their published signatures");
 
-    CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_003");
+    CHECK(std::string(goldsrcext::kGoldSrcStandaloneViewExtInterfaceName) == "GoldSrcClientExt_StandaloneView_004");
 
     // The options dialog: GameUI lends the dialog and its pages to the hooks, which add their pages after GameUI's.
     using goldsrcext::IGoldSrcOptionsDialog;
