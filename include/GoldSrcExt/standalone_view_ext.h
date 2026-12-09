@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_004";
+inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_005";
 
 // Opaque handle identifying a standalone view. Zero represents an invalid or destroyed one.
 using StandaloneViewHandle = std::uint64_t;
@@ -110,8 +110,9 @@ enum class StandaloneRenderPipeline : std::uint32_t
 {
     kLegacy      = 0,
     kForwardPlus = 1,
-    // Path traced, with the mode of StandaloneViewQualityTier::pathTracingMode. The view is opaque: where the camera
-    // sees no model it sees the view's background color (StandaloneViewCreateInfo::backgroundColor).
+    // Path traced, with the mode of StandaloneViewQualityTier::pathTracingMode. The view is opaque (its tiers declare
+    // StandaloneTargetAlpha::kOpaque): where the camera sees no model it sees the view's background color
+    // (StandaloneViewCreateInfo::backgroundColor).
     kPathTracing = 2,
 };
 
@@ -132,8 +133,7 @@ enum class StandalonePathTracingMode : std::uint32_t
 enum class StandaloneReconstruction : std::uint32_t
 {
     kNone = 0,
-    // PathTracing in kRealtimeDenoised only: renders at a smaller size and upscales to the view's. Not for ForwardPlus
-    // yet, whose upscaling does not keep the coverage that leaves its target transparent where it shows no model.
+    // ForwardPlus, or PathTracing in kRealtimeDenoised: renders at a smaller size and upscales to the view's.
     kSuperResolution = 1,
     // PathTracing in kRealtimeDenoised only: reconstructs the denoised image in place of the denoiser.
     kRayReconstruction = 2,
@@ -148,15 +148,28 @@ enum class StandaloneReconstructionQuality : std::uint32_t
     kPerformance = 3,
 };
 
-// One way a view may render: its pipeline, path tracing mode and reconstruction. Each field a tier's pipeline and
-// reconstruction do not use is zero (its first value): pathTracingMode for Legacy and ForwardPlus, and
-// reconstructionQuality without a reconstruction.
+// What a view's target holds where the view shows no model.
+enum class StandaloneTargetAlpha : std::uint32_t
+{
+    // Transparent: the target's alpha is the view's coverage. Legacy and ForwardPlus.
+    kCoverage = 0,
+    // Opaque: the view's background color (StandaloneViewCreateInfo::backgroundColor). ForwardPlus and PathTracing.
+    kOpaque = 1,
+};
+
+// One way a view may render: its pipeline, path tracing mode, reconstruction and what its target holds where it shows
+// no model. Each field a tier's pipeline and reconstruction do not use is zero (its first value): pathTracingMode for
+// Legacy and ForwardPlus, and reconstructionQuality without a reconstruction. targetAlpha is kCoverage for Legacy and
+// kOpaque for PathTracing. A ForwardPlus tier may be either: the renderer keeps the coverage of super resolution with
+// fewer providers than it upscales with, so a caller can list a kCoverage tier and then a kOpaque one of the same
+// quality.
 struct StandaloneViewQualityTier
 {
     StandaloneRenderPipeline        pipeline;
     StandalonePathTracingMode       pathTracingMode;
     StandaloneReconstruction        reconstruction;
     StandaloneReconstructionQuality reconstructionQuality;
+    StandaloneTargetAlpha           targetAlpha;
 };
 
 // The largest number of quality tiers a view may have.
@@ -177,9 +190,10 @@ struct StandaloneViewCreateInfo
     const StandaloneViewQualityTier* tiers;
     std::uint32_t                    tierCount;
 
-    // The scene-linear radiance the camera of a PathTracing view sees where it sees no model, directly or only through
-    // mirrors and glass. It lights nothing, and the view's exposure and tone mapping apply to it, so its displayed
-    // color is not exactly this one. Every pipeline requires it to be finite and not negative; the other pipelines
+    // The scene-linear radiance a view rendering with a StandaloneTargetAlpha::kOpaque tier shows where it shows no
+    // model: what the camera of a PathTracing view sees there, directly or only through mirrors and glass, and what a
+    // ForwardPlus view starts with. It lights nothing, and the view's exposure and tone mapping apply to it, so its
+    // displayed color is not exactly this one. Every tier requires it to be finite and not negative; kCoverage tiers
     // ignore it and leave the target transparent there. SetViewBackgroundColor changes it.
     float backgroundColor[3]{};
 
@@ -198,7 +212,8 @@ struct StandaloneViewCreateInfo
 //
 // A view's target is a render target the engine creates on the render session (see IGoldSrcRenderSessionExt) at the
 // view's size, and recreates with the session, so a plugin reads its id every frame (GetViewRenderTarget). Its
-// content is premultiplied, with coverage in alpha; a PathTracing view covers all of it.
+// content is premultiplied, with coverage in alpha; a view rendering with a StandaloneTargetAlpha::kOpaque tier
+// covers all of it.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
 //
