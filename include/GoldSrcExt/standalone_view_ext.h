@@ -8,7 +8,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_003";
+inline constexpr const char* kGoldSrcStandaloneViewExtInterfaceName = "GoldSrcClientExt_StandaloneView_004";
 
 // Opaque handle identifying a standalone view. Zero represents an invalid or destroyed one.
 using StandaloneViewHandle = std::uint64_t;
@@ -110,20 +110,56 @@ enum class StandaloneRenderPipeline : std::uint32_t
 {
     kLegacy      = 0,
     kForwardPlus = 1,
-    // Path traced with the renderer's reference path tracer, accumulating while the camera and the models keep still.
-    // The view is opaque: where the camera sees no model it sees StandaloneViewCreateInfo::backgroundColor.
+    // Path traced, with the mode of StandaloneViewQualityTier::pathTracingMode. The view is opaque: where the camera
+    // sees no model it sees the view's background color (StandaloneViewCreateInfo::backgroundColor).
     kPathTracing = 2,
 };
 
-// What a view renders with when the renderer cannot render the pipeline it asks for.
-enum class StandalonePipelineFallback : std::uint32_t
+// How a PathTracing view turns the one sample it traces per pixel and frame into its image, as the engine's r_pt_mode
+// selects it for its own views.
+enum class StandalonePathTracingMode : std::uint32_t
 {
-    // The view is not rendered: its target stays transparent.
-    kNone = 0,
-
-    // The view renders with the Legacy pipeline, which every renderer has.
-    kLegacy = 1,
+    // Accumulates while the camera, the models and the background color keep still; restarts when any of them changes.
+    kReference = 0,
+    // The noisy samples of each frame.
+    kRealtimeRaw = 1,
+    // Each frame's samples denoised with the history of the previous frames; the only mode that reconstructs.
+    kRealtimeDenoised = 2,
 };
+
+// What a view reconstructs its image with, as the engine's r_sr and r_rr select it for its own views. The renderer
+// chooses the provider of super resolution.
+enum class StandaloneReconstruction : std::uint32_t
+{
+    kNone = 0,
+    // ForwardPlus, and PathTracing in kRealtimeDenoised: renders at a smaller size and upscales to the view's.
+    kSuperResolution = 1,
+    // PathTracing in kRealtimeDenoised only: reconstructs the denoised image in place of the denoiser.
+    kRayReconstruction = 2,
+};
+
+// The quality of a view's reconstruction. kNative reconstructs at the view's size; the others render at a smaller one.
+enum class StandaloneReconstructionQuality : std::uint32_t
+{
+    kNative      = 0,
+    kQuality     = 1,
+    kBalanced    = 2,
+    kPerformance = 3,
+};
+
+// One way a view may render: its pipeline, path tracing mode and reconstruction. Each field a tier's pipeline and
+// reconstruction do not use is zero (its first value): pathTracingMode for Legacy and ForwardPlus, and
+// reconstructionQuality without a reconstruction.
+struct StandaloneViewQualityTier
+{
+    StandaloneRenderPipeline        pipeline;
+    StandalonePathTracingMode       pathTracingMode;
+    StandaloneReconstruction        reconstruction;
+    StandaloneReconstructionQuality reconstructionQuality;
+};
+
+// The largest number of quality tiers a view may have.
+inline constexpr std::uint32_t kMaxStandaloneViewQualityTiers = 8;
 
 // A view to create (see IGoldSrcStandaloneViewExt::CreateView).
 struct StandaloneViewCreateInfo
@@ -132,13 +168,17 @@ struct StandaloneViewCreateInfo
     std::uint32_t width;
     std::uint32_t height;
 
-    StandaloneRenderPipeline   pipeline;
-    StandalonePipelineFallback fallback;
+    // The ways the view may render, from the most preferred to the least: 1 to kMaxStandaloneViewQualityTiers tiers,
+    // which CreateView copies. The view renders with the first tier the renderer can render at the view's size (see
+    // GetViewQualityTier), and not at all when it can render none, leaving its target transparent. A Legacy tier, which
+    // every renderer can render, is a fallback that always holds.
+    const StandaloneViewQualityTier* tiers;
+    std::uint32_t                    tierCount;
 
     // The scene-linear radiance the camera of a PathTracing view sees where it sees no model, directly or only through
     // mirrors and glass. It lights nothing, and the view's exposure and tone mapping apply to it, so its displayed
     // color is not exactly this one. Every pipeline requires it to be finite and not negative; the other pipelines
-    // ignore it and leave the target transparent there.
+    // ignore it and leave the target transparent there. SetViewBackgroundColor changes it.
     float backgroundColor[3]{};
 
     StandaloneViewSetupFn setup;
@@ -172,31 +212,37 @@ class IGoldSrcStandaloneViewExt : public ::IBaseInterface
 public:
     ~IGoldSrcStandaloneViewExt() noexcept override = default;
 
-    // Creates a view of info's size, rendered every frame with info's pipeline through its setup and draw, or with
-    // its fallback (see GetViewPipeline). Returns kInvalidStandaloneViewHandle for an invalid size, pipeline, fallback,
-    // background color or callback, and from inside a view's callbacks.
+    // Creates a view of info's size, rendered every frame through its setup and draw with the first of info's quality
+    // tiers the renderer can render (see GetViewQualityTier). Returns kInvalidStandaloneViewHandle for an invalid size,
+    // tier list, background color or callback, and from inside a view's callbacks. A tier list is invalid when it is
+    // empty or longer than kMaxStandaloneViewQualityTiers, or a tier has a value outside its enum, a field its pipeline
+    // and reconstruction do not use that is not zero, or a reconstruction its pipeline and mode do not have.
     virtual StandaloneViewHandle CreateView(const StandaloneViewCreateInfo& info) noexcept = 0;
 
     // Destroys a view and releases its target. Returns true if the handle was active and the view destroyed; false
     // from inside a view's callbacks.
     virtual bool DestroyView(StandaloneViewHandle view) noexcept = 0;
 
-    // Changes the size of a view; its target is recreated at that size from the next frame. Returns false for an
-    // invalid handle or size.
+    // Changes the size of a view; its target is recreated at that size from the next frame, and its quality tier is
+    // resolved again at that size. Returns false for an invalid handle or size.
     virtual bool ResizeView(StandaloneViewHandle view, std::uint32_t width, std::uint32_t height) noexcept = 0;
+
+    // Changes the background color a view renders with (see StandaloneViewCreateInfo::backgroundColor). Returns false
+    // for an invalid handle or pointer, or a color that is not finite or is negative.
+    virtual bool SetViewBackgroundColor(StandaloneViewHandle view, const float color[3]) noexcept = 0;
 
     // The render target the view renders into, for the plugin's UI draws to sample. On HLND2T it is the asset id of
     // an AssetType::RenderTarget on the render bridge of IGoldSrcRenderSessionExt. Zero without a render session and
     // for an invalid handle. The target belongs to the view: a plugin never releases it.
     virtual std::uint64_t GetViewRenderTarget(StandaloneViewHandle view) const noexcept = 0;
 
-    // Sets *pipeline to the pipeline the view renders with: the one it asked for when the renderer can render it, the
-    // Legacy pipeline when it cannot and the view falls back to it. The engine resolves it once per render session,
-    // when the view first renders. Returns false, leaving *pipeline unchanged, when:
+    // Sets *tierIndex to the index, in the view's tier list, of the quality tier the view renders with: the first the
+    // renderer can render at the view's size. The engine resolves it when the view first renders in a render session,
+    // and again after ResizeView. Returns false, leaving *tierIndex unchanged, when:
     // - the handle or the pointer is invalid;
-    // - the pipeline is not resolved yet;
-    // - the view is not rendered for want of its pipeline.
-    virtual bool GetViewPipeline(StandaloneViewHandle view, StandaloneRenderPipeline* pipeline) const noexcept = 0;
+    // - the tier is not resolved yet;
+    // - the view is not rendered because the renderer can render none of its tiers.
+    virtual bool GetViewQualityTier(StandaloneViewHandle view, std::uint32_t* tierIndex) const noexcept = 0;
 
     // Loads and validates a studio model by its game path (for example "models/player/gordon/gordon.mdl") for views
     // to draw. Load a model when it changes, not from a view's callbacks: loading reads the file. Returns
