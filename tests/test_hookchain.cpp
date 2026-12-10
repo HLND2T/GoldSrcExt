@@ -14,6 +14,7 @@
 #include <GoldSrcExt/options_dialog_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/render_session_ext.h>
+#include <GoldSrcExt/scene_view_ext.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/standalone_view_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
