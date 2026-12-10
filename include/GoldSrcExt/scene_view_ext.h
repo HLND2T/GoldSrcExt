@@ -51,8 +51,9 @@ enum class SceneViewResult : std::uint32_t
 
     kOutOfMemory = 4,
 
-    // RenderView was called outside its window in the frame, or CreateSurfaceOverride or SetSurfaceOverrideEnabled
-    // while the engine collects or records the frame (see IGoldSrcSceneViewExt).
+    // RenderView was called outside its window in the frame, CreateSurfaceOverride or SetSurfaceOverrideEnabled while
+    // the engine collects or records the frame, or any method from code the engine called back while it ran a method
+    // of the service (see IGoldSrcSceneViewExt).
     kNotNow = 5,
 
     // No map is loaded, or the brush model is not one of the map's inline models ("*N", N from 1).
@@ -166,6 +167,10 @@ struct SurfaceOverrideDesc
 // plugins unload. The methods are called on the main thread. A plugin that opens a view of its own on the render bridge
 // must not call the service until it closes the view.
 //
+// While a method of the service runs, the engine may call back into the client or a plugin: a console hook its logging
+// runs, or the client's studio draw policy while RenderView renders. That code must not call the service: such a call
+// does nothing and gives SceneViewResult::kNotNow, or false from ReleaseTarget and ReleaseSurfaceOverride.
+//
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
 //
 // ABI compatibility policy:
@@ -186,7 +191,8 @@ public:
 
     // Releases a target. Surface overrides showing it keep showing what it holds until they are released, or until the
     // render session is recreated: they then show the faces' own textures, and still keep other enabled overrides off
-    // their faces. Returns true if the handle was of a target.
+    // their faces. Returns true if the handle was of a target; false also when called back from a method of the
+    // service.
     virtual bool ReleaseTarget(SceneViewTargetHandle target) noexcept = 0;
 
     // Renders the frame's scene from desc's camera into target, over all of it. The view clears the target to
@@ -209,7 +215,7 @@ public:
     virtual SceneViewResult CreateSurfaceOverride(const SurfaceOverrideDesc& desc, SurfaceOverrideHandle* surfaceOverride) noexcept = 0;
 
     // Releases a surface override; its faces show their own textures again. Returns true if the handle was of an
-    // override, also one whose map is gone.
+    // override, also one whose map is gone; false also when called back from a method of the service.
     virtual bool ReleaseSurfaceOverride(SurfaceOverrideHandle surfaceOverride) noexcept = 0;
 
     // Enables or disables a surface override: a disabled one leaves its faces their own textures. Enabling an override
