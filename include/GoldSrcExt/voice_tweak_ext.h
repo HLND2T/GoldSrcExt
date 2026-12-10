@@ -29,8 +29,9 @@ enum class VoiceTweakControl : std::uint32_t
 //
 // The client DLL and the plugins' hooks on HUD_VoiceStatus, which run while StartVoiceTweakMode or EndVoiceTweakMode
 // of this service runs, must not call the service: such a call is refused and changes nothing. StartVoiceTweakMode
-// then returns false, GetControlFloat and GetSpeakingVolume zero. A test the GameUI starts or ends through the
-// client's legacy table is not this service's: calls made while it starts or ends are not refused.
+// then returns false, GetControlFloat and GetSpeakingVolume zero. While the GameUI starts or ends a test through the
+// client's legacy table, the engine refuses starting and ending too; the controls and the speaking volume are not
+// refused then.
 //
 // Where the engine has no mixer for the microphone (HLND2T on Linux), the volume and the boost set nothing. On a
 // dedicated server the voice test does not start.
@@ -52,8 +53,7 @@ public:
     ~IGoldSrcVoiceTweakExt() noexcept override = default;
 
     // Starts the voice test: the player's voice is echoed back without being sent to the server. Returns false when it
-    // did not start: the engine has no voice (voice_enable 0), is testing already, or this service is starting or
-    // ending the test.
+    // did not start: the engine has no voice (voice_enable 0), is testing already, or is starting or ending the test.
     virtual bool StartVoiceTweakMode() = 0;
 
     // Ends the voice test.
