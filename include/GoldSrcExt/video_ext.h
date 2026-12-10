@@ -54,6 +54,10 @@ enum class VideoResult : std::uint32_t
     // The player was stopped (see IGoldSrcVideoExt::Stop), or could not decode on: it plays no more, and only
     // GetPlaybackInfo, GetVideoSurfaceAsset and DestroyPlayer are left to do with it.
     kPlayerStopped = 10,
+
+    // The method was called from code the engine called back while it ran a method of the service (see
+    // IGoldSrcVideoExt).
+    kNotNow = 11,
 };
 
 // Where the path of a player's file is looked up.
@@ -143,6 +147,10 @@ struct VideoPlaybackInfo
 // Players a plugin has not destroyed when it unloads are destroyed by the engine after the plugin's Unload. The
 // methods are called on the main thread.
 //
+// While a method of the service runs, or while the engine uploads the players' pictures, it may call back into a
+// plugin, such as a console hook its logging runs. That code must not call the service: such a call does nothing and
+// gives VideoResult::kNotNow, false from DestroyPlayer, or zero from GetVideoSurfaceAsset.
+//
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface(), also when they play no videos, which
 // then fail to open with VideoResult::kNotSupported.
 //
@@ -162,7 +170,8 @@ public:
     // Opening reads the file's headers, and the whole file for VideoSource::kEngineFileSystem.
     virtual VideoResult CreatePlayerFromFile(const VideoOpenDesc& desc, VideoPlayerHandle* player) noexcept = 0;
 
-    // Stops and destroys a player and releases its video surface. Returns true if the handle was of a player.
+    // Stops and destroys a player and releases its video surface. Returns true if the handle was of a player, false
+    // also when called back from a method of the service.
     virtual bool DestroyPlayer(VideoPlayerHandle player) noexcept = 0;
 
     // Plays from the time shown, or from the start once the video ended.
@@ -195,7 +204,8 @@ public:
 
     // The video surface showing the player's pictures, for the plugin's UI draws to sample. On HLND2T it is the asset
     // id of an AssetType::VideoSurface on the render bridge of IGoldSrcRenderSessionExt. Zero without a render
-    // session, before the engine created it (on the frame after the player) and for an invalid handle. The surface
+    // session, before the engine created it (on the frame after the player), for an invalid handle and when called
+    // back from a method of the service. The surface
     // belongs to the player: a plugin never releases it.
     virtual std::uint64_t GetVideoSurfaceAsset(VideoPlayerHandle player) const noexcept = 0;
 };
