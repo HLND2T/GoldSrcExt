@@ -89,8 +89,12 @@ struct SceneViewDesc
     float origin[3];
     // Pitch, yaw and roll.
     float angles[3];
-    // Horizontal field of view; the vertical one follows from the target's aspect ratio.
-    float fovX;
+    // The field of view as the client sets the main view's: the engine's scr_fov, which the client's HUD sets from its
+    // own fov (gHUD.m_iFOV in the SDK clients). The engine takes it for the target's size as for the main view's:
+    // horizontal, or vertical with r_vertical_fov, then widened for a wide target as gl_widescreen_yfov asks. A view
+    // of the main view's size and fov therefore has the main view's projection, which a surface override sampling the
+    // target at the screen position (SurfaceOverrideUVSource::kScreen) needs.
+    float fov;
 
     // The point whose potentially visible set the view draws, such as the source of a portal. It may differ from
     // origin, which a mirror reflects into a place the map does not see from.
