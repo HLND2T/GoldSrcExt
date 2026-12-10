@@ -33,10 +33,16 @@ enum class SceneViewResult : std::uint32_t
     // The engine has no render session to render or draw with.
     kNotSupported = 1,
 
-    // A null pointer, a size of zero or larger than the renderer's largest texture size, a field of view outside
-    // (0, 180) degrees, a value that is not finite, a clip plane whose normal is not unit length, more than
-    // kMaxSceneViewClipPlanes clip planes, an unknown UV source, no faces, a face listed twice, or a face that is not
-    // one of the brush model's faces drawn with a texture (sky, water and degenerate faces are not).
+    // One of:
+    // - a null pointer;
+    // - a target size of zero, or larger than the renderer's largest texture size;
+    // - a field of view outside (0, 180) degrees;
+    // - a value that is not finite;
+    // - a clip plane whose normal is not unit length, or more than kMaxSceneViewClipPlanes clip planes;
+    // - an unknown UV source;
+    // - no faces, or a face listed twice;
+    // - a face that is not one of the brush model's faces drawn with a texture (sky, water and degenerate faces are
+    //   not).
     kInvalidArgument = 2,
 
     // The handle is not one of a target or a surface override that exists, or the surface override's map is gone
@@ -45,7 +51,8 @@ enum class SceneViewResult : std::uint32_t
 
     kOutOfMemory = 4,
 
-    // RenderView was called outside its window in the frame (see IGoldSrcSceneViewExt::RenderView).
+    // RenderView was called outside its window in the frame, or CreateSurfaceOverride or SetSurfaceOverrideEnabled
+    // while the engine collects or records the frame (see IGoldSrcSceneViewExt).
     kNotNow = 5,
 
     // No map is loaded, or the brush model is not one of the map's inline models ("*N", N from 1).
@@ -144,15 +151,18 @@ struct SurfaceOverrideDesc
 // RenderView renders the frame's scene, the one the main view renders, from another camera into a target. A surface
 // override shows a target on faces of a brush model, opaque, unlit and without fog, in the views that render the frame
 // to the screen; views rendering into a target, scene views included, hide every overridden face. Overrides belong to
-// the map: the engine releases them when the map unloads.
+// the map: the engine releases them when the map unloads, also when it reloads the map for a recreated render session.
 //
 // The order of a frame: the client creates, releases, enables and disables overrides in HUD_CreateEntities, before the
-// engine collects the frame's scene, so the scene of that frame shows them; changes made later show from the next
-// frame. It renders the scene views at the end of V_CalcRefdef of the main view (nextView 0), once the main camera of
-// the frame is known and before the main view renders; the main view then shows what they rendered.
+// engine collects the frame's scene, so the scene of that frame shows them. From then until the frame is recorded,
+// creating, enabling and disabling overrides gives SceneViewResult::kNotNow; releasing one still succeeds, and it
+// shows until the frame ends. It renders the scene views at the end of V_CalcRefdef of the main view (nextView 0), once
+// the main camera of the frame is known and before the main view renders; the main view then shows what they
+// rendered.
 //
 // Targets and overrides a client or plugin has not released are released by the engine when the client unloads or the
-// plugins unload. The methods are called on the main thread.
+// plugins unload. The methods are called on the main thread. A plugin that opens a view of its own on the render bridge
+// must not call the service until it closes the view.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
 //
@@ -172,8 +182,9 @@ public:
     // never changes size: create another one for another size.
     virtual SceneViewResult CreateTarget(std::uint32_t width, std::uint32_t height, SceneViewTargetHandle* target) noexcept = 0;
 
-    // Releases a target. Surface overrides showing it keep showing what it holds until they are released. Returns true
-    // if the handle was of a target.
+    // Releases a target. Surface overrides showing it keep showing what it holds until they are released, or until the
+    // render session is recreated: they then show the faces' own textures, and still keep other enabled overrides off
+    // their faces. Returns true if the handle was of a target.
     virtual bool ReleaseTarget(SceneViewTargetHandle target) noexcept = 0;
 
     // Renders the frame's scene from desc's camera into target, over all of it. The view clears the target to
@@ -183,7 +194,8 @@ public:
     //
     // Only between the frame's scene and its main view: after the engine collected the frame's scene and before the
     // main view of the frame renders, outside any view, as at the end of V_CalcRefdef of the main view; other times
-    // are SceneViewResult::kNotNow. A target is rendered into once a frame at most.
+    // are SceneViewResult::kNotNow, also for a target rendered into earlier in the frame. Within the window, a target
+    // is rendered into once a frame at most (SceneViewResult::kTargetRendered).
     virtual SceneViewResult RenderView(SceneViewTargetHandle target, const SceneViewDesc& desc) noexcept = 0;
 
     // Creates a surface override of desc's faces, which sets *surfaceOverride; *surfaceOverride is left unchanged on
