@@ -121,7 +121,9 @@ enum class SurfaceOverrideUVSource : std::uint32_t
 // A surface override to create (see IGoldSrcSceneViewExt::CreateSurfaceOverride).
 struct SurfaceOverrideDesc
 {
-    // The inline brush model of the loaded map whose faces the override replaces: N of the model "*N", from 1.
+    // The inline brush model of the loaded map whose faces the override replaces: N of the model "*N", from 1. A client
+    // takes it from the model of a brush entity drawing it: for cl_entity_t* entity, entity->model->type is mod_brush,
+    // entity->model->name is "*N", and std::atoi(entity->model->name + 1) is N. The world ("*0") has no overrides.
     std::int32_t brushModel;
 
     // The faces, by their index in the map's face lump (msurface_t's index in model_t::surfaces, from the model's
