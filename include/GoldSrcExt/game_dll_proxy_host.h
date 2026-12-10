@@ -24,6 +24,10 @@ inline constexpr const char* kGoldSrcGameDllProxyHostInterfaceName = "GoldSrcSer
 //   discovery.
 // - Ownership of `moduleHandle` stays with the proxy; the engine never
 //   unloads `moduleHandle`.
+// - While RegisterRealGameDll() indexes the real game DLL, the engine may log,
+//   which runs the console hooks of the plugins. That code must not call this
+//   interface: RegisterRealGameDll() then returns false and
+//   UnregisterRealGameDll() does nothing.
 class IGameDllProxyHost : public ::IBaseInterface
 {
 public:

@@ -208,7 +208,13 @@ struct StandaloneViewCreateInfo
 //
 // Every frame, before the main view and any UI, the engine renders each view into its target in creation order: it
 // asks setup for the camera, clears the target to transparent and calls draw. The callbacks run on the main thread
-// inside the frame, which cannot abort there; they may not create or destroy views.
+// inside the frame, which cannot abort there; they may not create or destroy views, nor load models.
+//
+// The engine's work for the service runs a plugin's console hook when it logs: DestroyView, LoadStudioModel and
+// LoadPlayerModel, and outside the callbacks, the creating and releasing of the views' targets and scenes and the
+// queries of what the renderer can render at a view's size, before a frame and when a render session ends. Code run
+// from that work must not call the service: such a call is refused (kInvalidStandaloneViewHandle,
+// kInvalidStandaloneStudioModelHandle, false or zero) and changes nothing.
 //
 // A view's target is a render target the engine creates on the render session (see IGoldSrcRenderSessionExt) at the
 // view's size, and recreates with the session, so a plugin reads its id every frame (GetViewRenderTarget). Its
@@ -231,13 +237,14 @@ public:
 
     // Creates a view of info's size, rendered every frame through its setup and draw with the first of info's quality
     // tiers the renderer can render (see GetViewQualityTier). Returns kInvalidStandaloneViewHandle for an invalid size,
-    // tier list, background color or callback, and from inside a view's callbacks. A tier list is invalid when it is
-    // empty or longer than kMaxStandaloneViewQualityTiers, or a tier has a value outside its enum, a field its pipeline
-    // and reconstruction do not use that is not zero, or a reconstruction its pipeline and mode do not have.
+    // tier list, background color or callback, from inside a view's callbacks, and from the engine's work for the
+    // service (see above). A tier list is invalid when it is empty or longer than kMaxStandaloneViewQualityTiers, or a
+    // tier has a value outside its enum, a field its pipeline and reconstruction do not use that is not zero, or a
+    // reconstruction its pipeline and mode do not have.
     virtual StandaloneViewHandle CreateView(const StandaloneViewCreateInfo& info) noexcept = 0;
 
     // Destroys a view and releases its target. Returns true if the handle was active and the view destroyed; false
-    // from inside a view's callbacks.
+    // from inside a view's callbacks and from the engine's work for the service (see above).
     virtual bool DestroyView(StandaloneViewHandle view) noexcept = 0;
 
     // Changes the size of a view; its target is recreated at that size from the next frame, and its quality tier is
@@ -262,9 +269,9 @@ public:
     virtual bool GetViewQualityTier(StandaloneViewHandle view, std::uint32_t* tierIndex) const noexcept = 0;
 
     // Loads and validates a studio model by its game path (for example "models/player/gordon/gordon.mdl") for views
-    // to draw. Load a model when it changes, not from a view's callbacks: loading reads the file. Returns
-    // kInvalidStandaloneStudioModelHandle when the model is missing or invalid. Handles stay valid while the engine
-    // runs.
+    // to draw. Load a model when it changes: loading reads the file. Returns kInvalidStandaloneStudioModelHandle when
+    // the model is missing or invalid, from inside a view's callbacks, and from the engine's work for the service (see
+    // above). Handles stay valid while the engine runs.
     virtual StandaloneStudioModelHandle LoadStudioModel(const char* path) noexcept = 0;
 
     // Loads the model the client draws for a player model name (the "model" user info, for example "gordon") as
