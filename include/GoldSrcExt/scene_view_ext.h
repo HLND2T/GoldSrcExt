@@ -36,6 +36,7 @@ enum class SceneViewResult : std::uint32_t
     // One of:
     // - a null pointer;
     // - a target size of zero, or larger than the renderer's largest texture size;
+    // - an unknown target content;
     // - a field of view outside (0, 180) degrees;
     // - a value that is not finite;
     // - a clip plane whose normal is not unit length, or more than kMaxSceneViewClipPlanes clip planes;
@@ -63,7 +64,7 @@ enum class SceneViewResult : std::uint32_t
     kNoScene = 7,
 
     // The frame renders with a pipeline that scene views do not support yet. The engine renders scene views with its
-    // Legacy pipeline only; surface overrides then show the faces' own textures.
+    // Legacy and Forward+ pipelines; with its path tracing pipeline surface overrides show the faces' own textures.
     kPipelineUnsupported = 8,
 
     // An enabled surface override of the same brush model already replaces one of the faces.
@@ -71,6 +72,30 @@ enum class SceneViewResult : std::uint32_t
 
     // The target was rendered into already in this frame.
     kTargetRendered = 10,
+};
+
+// What a target holds (see SceneViewTargetDesc).
+enum class SceneViewTargetContent : std::uint32_t
+{
+    // The color to display, as the main view shows it.
+    kDisplayColor = 0,
+
+    // HDR color, for the surface overrides of the Forward+ pipeline: a view of the Forward+ pipeline leaves the
+    // radiance of its scene, before exposure, bloom and tone mapping, which the main view then applies to the faces
+    // showing the target together with the rest of its scene, once. A view of the Legacy pipeline leaves the color to
+    // display, as into a kDisplayColor target. A renderer that cannot hold HDR color gets a kDisplayColor target instead,
+    // whose color the surface overrides of the Forward+ pipeline show tone mapped a second time.
+    kHDRColor = 1,
+};
+
+// A target to create (see IGoldSrcSceneViewExt::CreateTarget).
+struct SceneViewTargetDesc
+{
+    // In pixels.
+    std::uint32_t width;
+    std::uint32_t height;
+
+    SceneViewTargetContent content;
 };
 
 // A world space plane of a scene view: the view keeps the points p for which dot(normal, p) >= distance and clips the
@@ -189,9 +214,9 @@ class IGoldSrcSceneViewExt : public ::IBaseInterface
 public:
     ~IGoldSrcSceneViewExt() noexcept override = default;
 
-    // Creates a target of width by height pixels, which sets *target; *target is left unchanged on failure. A target
-    // never changes size: create another one for another size.
-    virtual SceneViewResult CreateTarget(std::uint32_t width, std::uint32_t height, SceneViewTargetHandle* target) noexcept = 0;
+    // Creates a target of desc's size and content, which sets *target; *target is left unchanged on failure. A target
+    // never changes size or content: create another one for another.
+    virtual SceneViewResult CreateTarget(const SceneViewTargetDesc& desc, SceneViewTargetHandle* target) noexcept = 0;
 
     // Releases a target. Surface overrides showing it keep showing what it holds until they are released, or until the
     // render session is recreated: they then show the faces' own textures, and still keep other enabled overrides off
