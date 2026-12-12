@@ -14,14 +14,15 @@ inline constexpr const char* kGoldSrcCommandExtInterfaceName = "GoldSrcExt_Comma
 // Flags of a command a plugin registers (IGoldSrcCommandExt::RegisterCommand), combined with |.
 inline constexpr std::uint32_t kCommandFlagNone = 0;
 // The command runs only from trusted command text: the console, configs, key bindings and AddCommandText, not the text
-// a server sends to the client.
+// a server sends to the client, whatever filter of that text the engine applies.
 inline constexpr std::uint32_t kCommandFlagPrivileged = 1u << 0;
 
 // Longest name of a command a plugin registers, in bytes, without the terminator.
 inline constexpr std::uint32_t kMaxCommandNameLength = 63;
 
 // Function of a command a plugin registers. `argc` and `argv` are the tokens of the command line, `argv[0]` the name as
-// typed; all of them stay valid only during the call. `userData` is the pointer supplied at registration.
+// typed; all of them stay valid only during the call, also when the command runs other commands. `userData` is the
+// pointer supplied at registration.
 // Not noexcept: the engine functions a command calls may abort the host's frame (see Host Frame Aborts in README.md).
 using CommandFn = void (*)(void* userData, std::int32_t argc, const char* const* argv);
 
@@ -64,10 +65,11 @@ public:
 
     // Command_003: registers a console command that runs `callback`, with or without a map loaded, on a client and on a
     // dedicated server, until UnregisterCommand or the plugin unloads. `name` (null-terminated printable ASCII, at most
-    // kMaxCommandNameLength bytes, without spaces, quotes or semicolons) is copied. The engine finds a command whatever
-    // the case it is typed in, so a name that differs only in case from a command or cvar that exists is refused.
-    // `flags` combines kCommandFlag* values. Returns kInvalidHookHandle when the name is invalid or taken, or a flag
-    // unknown.
+    // kMaxCommandNameLength bytes) is copied; it must be a single word of a command line, so it holds no spaces, none
+    // of " ; { } ( ) ' : , and no "//". The engine finds a command whatever the case it is typed in, so a name that
+    // differs only in case from a command or cvar that exists is refused, and a command registered later under such
+    // a name is refused in turn. `flags` combines kCommandFlag* values. Returns kInvalidHookHandle when the name is
+    // invalid or taken, or a flag unknown.
     virtual HookHandle RegisterCommand(
         const char*   name,
         CommandFn     callback,
@@ -80,8 +82,10 @@ public:
 
     // Hook around each host frame's run of the command buffer (Cbuf_Execute), once in every host frame the engine runs,
     // on a client and on a dedicated server, with or without a map loaded. Command text a hook adds before CallNext
-    // runs in the same frame; after CallNext returns, the frame's commands have run. Host frames the frame rate limit
-    // skips and the engine's runs of the buffer outside of host frames (during startup and map loads) do not reach it.
+    // is in the buffer that run executes, so it runs in the same frame unless an earlier `wait` holds the buffer or
+    // another hook does not call CallNext; after CallNext returns, the frame's run of the buffer is over. Host frames
+    // the frame rate limit skips and the engine's runs of the buffer outside of host frames (during startup and map
+    // loads) do not reach it.
     virtual HookHandle RegisterCommandBufferHook(
         HookCallbackFn<void> callback,
         void*                userData,

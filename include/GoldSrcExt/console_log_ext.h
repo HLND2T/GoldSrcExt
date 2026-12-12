@@ -20,14 +20,16 @@ using ConsoleFatalErrorFn = void (*)(void* userData, const char* message) noexce
 
 // The engine's log for plugins: the text it writes to its system output (Sys_Printf; the debugger output on Windows),
 // from the start of the process, which is what the console prints and what the engine prints before the console and
-// the plugins exist. Text a command prints while its output is redirected (to an RCON response) is not part of it.
+// the plugins exist. Text a command prints while its output is redirected (to an RCON response) is part of it too.
 //
 // Unlike the hooks of IGoldSrcGameConsoleExt, which see the text the engine gives GameUI's console once GameUI has
 // loaded on a client, the log runs on clients and dedicated servers from startup, so a plugin that loads late still
 // gets the messages of a startup that failed.
 //
-// The callbacks run one at a time, on the thread that prints, which is not always the main thread. They must not print
-// or register and unregister sinks: the engine drops text printed from a callback and refuses those calls.
+// The callbacks run one at a time, on the thread that prints, which is not always the main thread, while the engine
+// holds the log's lock. They must not print or register and unregister sinks: the engine drops text printed from a
+// callback and refuses those calls. Nor may they wait for another thread that can print, or take a lock that a thread
+// holds while it prints: that thread waits for the log's lock in turn.
 //
 // Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
 //
@@ -48,7 +50,9 @@ public:
     // repeat between the two. `fatalErrorCallback` (may be null) runs once when the engine ends the process with a fatal
     // error (Sys_Error), with its message, before the engine shows the error and exits; the engine has printed the
     // message to the log before, except on a dedicated server. A sink keeping text that is not yet complete, such as a
-    // line without its end, writes it out there. Returns kInvalidHookHandle when `logCallback` is null.
+    // line without its end, writes it out there. The fatal error ends the sinks: after the fatal error callbacks, none
+    // of a sink's callbacks run again, even though the process exits without the plugins unloading, and registering a
+    // sink fails. Returns kInvalidHookHandle when `logCallback` is null or after a fatal error.
     virtual HookHandle RegisterConsoleLogSink(
         ConsoleLogFn        logCallback,
         ConsoleFatalErrorFn fatalErrorCallback,
