@@ -1970,6 +1970,19 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcVoiceTweakExtInterfaceName) == "GoldSrcClientExt_VoiceTweak_002");
 
+    // The scene views, and the main camera the engine passes to their callbacks across the module boundary.
+    using goldsrcext::IGoldSrcSceneViewExt;
+    using goldsrcext::SceneViewMainCamera;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcSceneViewExt>,
+                  "IGoldSrcSceneViewExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcSceneViewExt>,
+                  "IGoldSrcSceneViewExt must be a pure virtual interface");
+    static_assert(std::is_standard_layout_v<SceneViewMainCamera> && std::is_trivially_copyable_v<SceneViewMainCamera>,
+                  "SceneViewMainCamera must be plain data");
+
+    CHECK(std::string(goldsrcext::kGoldSrcSceneViewExtInterfaceName) == "GoldSrcClientExt_SceneView_002");
+
     // The GameUI: hooks around the engine's calls into IGameUI and IGameConsole, and the suppression of its panels.
     using goldsrcext::IGoldSrcGameConsoleExt;
     using goldsrcext::IGoldSrcNativeGameUIExt;

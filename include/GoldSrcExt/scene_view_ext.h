@@ -1,6 +1,7 @@
 #pragma once
 
 #include <GoldSrcExt/base_interface.h>
+#include <GoldSrcExt/hook_chain.h>
 
 #include <cstdint>
 
@@ -8,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcSceneViewExtInterfaceName = "GoldSrcClientExt_SceneView_001";
+inline constexpr const char* kGoldSrcSceneViewExtInterfaceName = "GoldSrcClientExt_SceneView_002";
 
 // Opaque handle identifying a scene view target. Zero represents an invalid or released one; the engine never gives a
 // handle out twice.
@@ -135,6 +136,31 @@ struct SceneViewDesc
     std::uint32_t             clipPlaneCount;
 };
 
+// The camera the main view of the frame renders from, in world units and degrees, as the engine's refdef has it: final,
+// after the client's V_CalcRefdef, then demo playback and chase_active moved it (see
+// IGoldSrcSceneViewExt::RegisterMainCameraCallback).
+struct SceneViewMainCamera
+{
+    float origin[3];
+    // Pitch, yaw and roll.
+    float angles[3];
+    // The unit axes of angles.
+    float forward[3];
+    float right[3];
+    float up[3];
+    // The main view's rectangle on the screen in pixels: x, y, width and height, as ref_params_t::viewport.
+    std::int32_t viewport[4];
+    // The field of view the main view renders with: the engine's scr_fov (see SceneViewDesc::fov).
+    float fov;
+    // The distance of the main view's far clip plane: the server's sv_zmax (movevars_t::zmax).
+    float farDistance;
+};
+
+// Callback signature for the main camera of a frame. `userData` is the opaque pointer supplied during registration,
+// `camera` is read only during the call. Declared noexcept: the engine does not abort the frame while it draws it (see
+// Host Frame Aborts in README.md), and the callback calls only methods that do not abort.
+using SceneViewMainCameraCallbackFn = void (*)(void* userData, const SceneViewMainCamera& camera) noexcept;
+
 // Where a surface override samples its target.
 enum class SurfaceOverrideUVSource : std::uint32_t
 {
@@ -188,8 +214,8 @@ struct SurfaceOverrideDesc
 // The order of a frame: the client creates, releases, enables and disables overrides in HUD_CreateEntities, before the
 // engine collects the frame's scene, so the scene of that frame shows them. From then until the frame is recorded,
 // creating, enabling and disabling overrides gives SceneViewResult::kNotNow; releasing one still succeeds, and it
-// shows until the frame ends. It renders the scene views at the end of V_CalcRefdef of the main view (nextView 0), once
-// the main camera of the frame is known and before the main view renders; the main view then shows what they
+// shows until the frame ends. It renders the scene views in a main camera callback (see RegisterMainCameraCallback),
+// once the main camera of the frame is final and before the main view renders; the main view then shows what they
 // rendered.
 //
 // Targets and overrides a client or plugin has not released are released by the engine when the client unloads or the
@@ -230,9 +256,9 @@ public:
     // surface overrides.
     //
     // Only between the frame's scene and its main view: after the engine collected the frame's scene and before the
-    // main view of the frame renders, outside any view, as at the end of V_CalcRefdef of the main view; other times
-    // are SceneViewResult::kNotNow, also for a target rendered into earlier in the frame. Within the window, a target
-    // is rendered into once a frame at most (SceneViewResult::kTargetRendered).
+    // main view of the frame renders, outside any view, as in a main camera callback (see RegisterMainCameraCallback);
+    // other times are SceneViewResult::kNotNow, also for a target rendered into earlier in the frame. Within the
+    // window, a target is rendered into once a frame at most (SceneViewResult::kTargetRendered).
     virtual SceneViewResult RenderView(SceneViewTargetHandle target, const SceneViewDesc& desc) noexcept = 0;
 
     // Creates a surface override of desc's faces, which sets *surfaceOverride; *surfaceOverride is left unchanged on
@@ -250,6 +276,19 @@ public:
     // Enables or disables a surface override: a disabled one leaves its faces their own textures. Enabling an override
     // whose faces another enabled override of the model replaces gives SceneViewResult::kFacesInUse.
     virtual SceneViewResult SetSurfaceOverrideEnabled(SurfaceOverrideHandle surfaceOverride, bool enabled) noexcept = 0;
+
+    // Registers a callback the engine calls with the main camera of each frame that renders its main view, once the camera
+    // is final and before the main view renders, outside any view: the time to render the scene views from it. The
+    // client's V_CalcRefdef is too early for that: demo playback and chase_active move the camera after it returns.
+    // Callbacks run in registration order. A callback may register and unregister callbacks; one registered during a
+    // call first runs in the next frame. Returns kInvalidHookHandle for a null callback, when out of memory and when
+    // called back from a method of the service. The engine unregisters the callbacks a client or plugin has not
+    // unregistered when the client unloads or the plugins unload.
+    virtual HookHandle RegisterMainCameraCallback(SceneViewMainCameraCallbackFn callback, void* userData) noexcept = 0;
+
+    // Unregisters a callback. Returns true if the handle was active and removed; false also when called back from a
+    // method of the service.
+    virtual bool UnregisterMainCameraCallback(HookHandle handle) noexcept = 0;
 };
 
 } // namespace goldsrcext
