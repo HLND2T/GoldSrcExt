@@ -40,7 +40,9 @@ enum class PluginLoadResult : std::int32_t
 struct PluginLoadInfo
 {
     // The host's CreateInterface factory: kGoldSrcPluginHostInterfaceName and every other
-    // extension interface the host provides.
+    // extension interface the host provides. An HLND2T engine also provides its file system
+    // there, the IFileSystem of Valve's FileSystem.h ("VFileSystem009"), so a plugin reads and
+    // writes game files from Load() on, before the engine loads the client DLL and VGUI2.
     InterfaceFactoryFn hostFactory = nullptr;
 
     // Name of the plugin's entry in the plugin manifest.

@@ -1,0 +1,62 @@
+#pragma once
+
+#include <GoldSrcExt/base_interface.h>
+#include <GoldSrcExt/hook_chain.h>
+
+#include <cstdint>
+
+namespace goldsrcext
+{
+
+// Interface name passed to the engine's CreateInterface factory.
+inline constexpr const char* kGoldSrcConsoleLogExtInterfaceName = "GoldSrcExt_ConsoleLog_001";
+
+// Callback for a piece of the engine's log. `text` is borrowed for the duration of the call and may hold several lines
+// or part of one. Declared noexcept: logging never aborts the host's frame (see Host Frame Aborts in README.md).
+using ConsoleLogFn = void (*)(void* userData, const char* text) noexcept;
+
+// Callback for the fatal error that ends the process. `message` is borrowed for the duration of the call.
+using ConsoleFatalErrorFn = void (*)(void* userData, const char* message) noexcept;
+
+// The engine's log for plugins: the text it writes to its system output (Sys_Printf; the debugger output on Windows),
+// from the start of the process, which is what the console prints and what the engine prints before the console and
+// the plugins exist. Text a command prints while its output is redirected (to an RCON response) is not part of it.
+//
+// Unlike the hooks of IGoldSrcGameConsoleExt, which see the text the engine gives GameUI's console once GameUI has
+// loaded on a client, the log runs on clients and dedicated servers from startup, so a plugin that loads late still
+// gets the messages of a startup that failed.
+//
+// The callbacks run one at a time, on the thread that prints, which is not always the main thread. They must not print
+// or register and unregister sinks: the engine drops text printed from a callback and refuses those calls.
+//
+// Provided natively by compatible engines (e.g. HLND2T) via CreateInterface().
+//
+// ABI compatibility policy:
+// - Derives from ::IBaseInterface for full compatibility with Valve's
+//   CreateInterface / EXPOSE_SINGLE_INTERFACE conventions.
+// - Pure virtual interface with no data members and no STL types.
+// - All methods are noexcept.
+// - Existing virtual slots and signatures under a published interface version
+//   string are frozen; breaking changes require a new version string.
+class IGoldSrcConsoleLogExt : public ::IBaseInterface
+{
+public:
+    ~IGoldSrcConsoleLogExt() noexcept override = default;
+
+    // Registers a sink of the log. Before returning, the engine calls `logCallback` with the text it printed so far, as
+    // much of it as it keeps (HLND2T: the most recent 256 KiB), and from then on with every print, without a gap or a
+    // repeat between the two. `fatalErrorCallback` (may be null) runs once when the engine ends the process with a fatal
+    // error (Sys_Error), with its message, before the engine shows the error and exits; the engine has printed the
+    // message to the log before, except on a dedicated server. A sink keeping text that is not yet complete, such as a
+    // line without its end, writes it out there. Returns kInvalidHookHandle when `logCallback` is null.
+    virtual HookHandle RegisterConsoleLogSink(
+        ConsoleLogFn        logCallback,
+        ConsoleFatalErrorFn fatalErrorCallback,
+        void*               userData) noexcept = 0;
+
+    // Unregisters a sink; once it returns, its callbacks are not running and do not run again. Returns true if the
+    // handle was active and removed.
+    virtual bool UnregisterConsoleLogSink(HookHandle handle) noexcept = 0;
+};
+
+} // namespace goldsrcext
