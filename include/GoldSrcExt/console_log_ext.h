@@ -66,8 +66,9 @@ public:
     // ConsoleLog_002: prints `text` (null-terminated, copied; null is ignored) as the engine's own console prints do
     // (Con_Printf), on clients and dedicated servers, from startup on: to the log and its sinks, the system output and,
     // once it exists, the game console. From any thread; text printed on another thread reaches the game console on
-    // the main thread. Add the '\n' that ends a line. HLND2T prints at most 4095 bytes of one call and cuts the rest.
-    // Ignored while a sink's callback runs on the calling thread, as the log's other prints are.
+    // the main thread, or only the log and the system output once the engine shuts down. Add the '\n' that ends a
+    // line. HLND2T prints at most 4095 bytes of one call and cuts the rest. Ignored while a sink's callback runs on the
+    // calling thread, as the log's other prints are.
     virtual void Print(const char* text) noexcept = 0;
 };
 
