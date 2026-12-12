@@ -1687,6 +1687,14 @@ public:
         return (name && std::string(name) == "Mock") ? m_pluginFactory : nullptr;
     }
 
+    const char* CheckParm(const char* name, const char** value) const noexcept override
+    {
+        const bool found = name && std::string(name) == "-mock";
+        if (value)
+            *value = found ? "on" : nullptr;
+        return found ? "-mock" : nullptr;
+    }
+
     bool                           m_dedicated     = false;
     goldsrcext::InterfaceFactoryFn m_pluginFactory = nullptr;
 };
@@ -1729,7 +1737,7 @@ int TestPluginContract()
                   "InterfaceFactoryFn must return void*");
 
     CHECK(std::string(goldsrcext::kGoldSrcPluginInterfaceName) == "GoldSrcExtPlugin_002");
-    CHECK(std::string(goldsrcext::kGoldSrcPluginHostInterfaceName) == "GoldSrcExtPluginHost_002");
+    CHECK(std::string(goldsrcext::kGoldSrcPluginHostInterfaceName) == "GoldSrcExtPluginHost_003");
 
     CMockPlugin       plugin;
     ::IBaseInterface* pluginBase = &plugin;
@@ -1745,6 +1753,14 @@ int TestPluginContract()
     CHECK(std::string(hostPtr->GetGamePluginsDirectory()).empty());
     CHECK(hostPtr->GetPluginFactory("Mock") == nullptr);
     CHECK(hostPtr->GetPluginFactory(nullptr) == nullptr);
+
+    // PluginHost_003: a parameter of the command line and the value after it.
+    const char* value = "unset";
+    CHECK(std::string(hostPtr->CheckParm("-mock", &value)) == "-mock");
+    CHECK(std::string(value) == "on");
+    CHECK(hostPtr->CheckParm("-other", &value) == nullptr);
+    CHECK(value == nullptr);
+    CHECK(hostPtr->CheckParm(nullptr) == nullptr);
 
     // Incomplete load info is a failure, not a crash.
     PluginLoadInfo info;
@@ -1932,6 +1948,9 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
     CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_006");
+    CHECK(std::string(goldsrcext::kGoldSrcUserMessageExtInterfaceName) == "GoldSrcClientExt_UserMessage_003");
+    static_assert(std::is_same_v<goldsrcext::UserMessageInfoFn, void (*)(void*, const char*, std::int32_t, std::int32_t) noexcept>,
+                  "UserMessageInfoFn must take the user data, the name, the number and the size");
 
     // The native HUD: the engine's service for plugins and what a client DLL provides for it.
     using goldsrcext::IGoldSrcClientNativeHud;

@@ -9,7 +9,12 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcUserMessageExtInterfaceName = "GoldSrcClientExt_UserMessage_002";
+inline constexpr const char* kGoldSrcUserMessageExtInterfaceName = "GoldSrcClientExt_UserMessage_003";
+
+// Callback for one user message the client knows (UserMessage_003): `name` is borrowed for the duration of the call;
+// `id` is the number a server registered it with, or 0 when no server has, or another message took the number since;
+// `size` is the registered size in bytes, -1 for a message of variable size (0 when no server registered it).
+using UserMessageInfoFn = void (*)(void* userData, const char* name, std::int32_t id, std::int32_t size) noexcept;
 
 // Client-side whole-function hook around the engine's dispatch of a user message to the client DLL's handler, the
 // pfnUserMsgHook the client DLL registered with HookUserMsg.
@@ -45,6 +50,12 @@ public:
         std::int32_t                                 altitude = kAltitudeNormal) noexcept = 0;
 
     virtual bool UnregisterUserMessageHook(HookHandle handle) noexcept = 0;
+
+    // UserMessage_003: the user messages the client knows, each name once (ASCII case-insensitive): those the server
+    // registered (svc_newusermsg) since the client DLL loaded, including those of earlier servers, and those the
+    // client DLL hooked (HookUserMsg) before a server registered them. Calls `callback` once per message before
+    // returning, in no particular order; a dedicated server knows none. Must not be called from the callback.
+    virtual void EnumerateUserMessages(UserMessageInfoFn callback, void* userData) noexcept = 0;
 };
 
 } // namespace goldsrcext
