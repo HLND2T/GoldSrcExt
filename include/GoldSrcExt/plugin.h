@@ -11,7 +11,7 @@ namespace goldsrcext
 inline constexpr const char* kGoldSrcPluginInterfaceName = "GoldSrcExtPlugin_002";
 
 // Interface name passed to the host's CreateInterface factory (PluginLoadInfo::hostFactory).
-inline constexpr const char* kGoldSrcPluginHostInterfaceName = "GoldSrcExtPluginHost_002";
+inline constexpr const char* kGoldSrcPluginHostInterfaceName = "GoldSrcExtPluginHost_003";
 
 // Valve's CreateInterfaceFn as the engine declares it, returning void*. The host's factory, the factories the BaseUI
 // Initialize hooks receive and the CreateInterface a plugin module exports are called through this type, so they
@@ -112,6 +112,13 @@ public:
     // CreateInterface factory of a loaded plugin, by its manifest name (ASCII case-insensitive).
     // Returns nullptr when no plugin of that name has finished Load() with kLoaded.
     virtual InterfaceFactoryFn GetPluginFactory(const char* name) const noexcept = 0;
+
+    // PluginHost_003: looks up the parameter `name` (e.g. "-dev") on the host process's command line, as the engine's
+    // own COM_CheckParm does: case-sensitive, skipping the program name. Returns the matching argument, or nullptr
+    // when the command line does not have it or `name` is null. When `value` is not null it receives the argument
+    // that follows, when there is one that does not begin with '-' or '+', and nullptr otherwise. A plugin can decide
+    // in Load() whether to activate. The command line does not change while plugins are loaded.
+    virtual const char* CheckParm(const char* name, const char** value = nullptr) const noexcept = 0;
 };
 
 } // namespace goldsrcext
