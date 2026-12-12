@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcConsoleLogExtInterfaceName = "GoldSrcExt_ConsoleLog_001";
+inline constexpr const char* kGoldSrcConsoleLogExtInterfaceName = "GoldSrcExt_ConsoleLog_002";
 
 // Callback for a piece of the engine's log. `text` is borrowed for the duration of the call and may hold several lines
 // or part of one. Declared noexcept: logging never aborts the host's frame (see Host Frame Aborts in README.md).
@@ -24,7 +24,8 @@ using ConsoleFatalErrorFn = void (*)(void* userData, const char* message) noexce
 //
 // Unlike the hooks of IGoldSrcGameConsoleExt, which see the text the engine gives GameUI's console once GameUI has
 // loaded on a client, the log runs on clients and dedicated servers from startup, so a plugin that loads late still
-// gets the messages of a startup that failed.
+// gets the messages of a startup that failed. A plugin prints to the console through it as well (Print), before the
+// client DLL and its console print function exist and on a dedicated server.
 //
 // The callbacks run one at a time, on the thread that prints, which is not always the main thread, while the engine
 // holds the log's lock. They must not print or register and unregister sinks: the engine drops text printed from a
@@ -61,6 +62,13 @@ public:
     // Unregisters a sink; once it returns, its callbacks are not running and do not run again. Returns true if the
     // handle was active and removed.
     virtual bool UnregisterConsoleLogSink(HookHandle handle) noexcept = 0;
+
+    // ConsoleLog_002: prints `text` (null-terminated, copied; null is ignored) as the engine's own console prints do
+    // (Con_Printf), on clients and dedicated servers, from startup on: to the log and its sinks, the system output and,
+    // once it exists, the game console. From any thread; text printed on another thread reaches the game console on
+    // the main thread. Add the '\n' that ends a line. HLND2T prints at most 4095 bytes of one call and cuts the rest.
+    // Ignored while a sink's callback runs on the calling thread, as the log's other prints are.
+    virtual void Print(const char* text) noexcept = 0;
 };
 
 } // namespace goldsrcext
