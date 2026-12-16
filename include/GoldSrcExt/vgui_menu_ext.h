@@ -16,9 +16,10 @@ inline constexpr const char* kGoldSrcVGUIMenuExtInterfaceName = "GoldSrcClientEx
 // briefing and the like, whatever opens them (a command, the server's VGUIMenu or MOTD message, a button of another
 // menu). Through it a plugin showing a UI of its own for a menu keeps the client DLL's from opening.
 //
-// The client DLL takes part: it obtains the interface through the engine's factory and calls ShowVGUIMenu() where it
-// is about to open a menu, after its own checks (demo playback, intermission, the menu already open). A client DLL
-// that does not leaves its menus to itself, and the hooks never run.
+// The client DLL takes part: it obtains the interface through the engine's factory (its own, or the one the engine
+// hands it through IGoldSrcClientEngineFactory, client_engine_factory.h) and calls ShowVGUIMenu() where it is about to
+// open a menu, after its own checks (demo playback, intermission, the menu already open). A client DLL that does not
+// leaves its menus to itself, and the hooks never run.
 //
 // The host does not abort the frame while it runs the hooks (see Host Frame Aborts in README.md): they run inside the
 // client DLL, which never aborts, so they call only what the client DLL may call. A dedicated server never runs them.
@@ -39,8 +40,9 @@ public:
 
     // For plugins: hook around the opening of the client DLL's menu `menuId`, the client DLL's own number of the menu
     // (its MENU_* constants: Sven Co-op's map briefing is 4, its MOTD 5, and 9 and 10 switch an open text window to
-    // them). `szMapName` is the map whose briefing the client DLL shows (the name the server's VGUIMenu message last
-    // sent with the briefing), empty when the client DLL has none; never null. Both are read only during the call.
+    // them). Half-Life's and Counter-Strike's map briefing and MOTD are 4 and 5 as well; their other numbers differ.
+    // `szMapName` is the map whose briefing the client DLL shows (the name the server's VGUIMenu message last sent with
+    // the briefing), empty when the client DLL has none; never null. Both are read only during the call.
     //
     // The original lets the client DLL open its menu. A hook that does not call CallNext keeps it closed.
     virtual HookHandle RegisterShowVGUIMenuHook(

@@ -1,5 +1,6 @@
 #include <GoldSrcExt/base_ui_ext.h>
 #include <GoldSrcExt/client_dll_ext.h>
+#include <GoldSrcExt/client_engine_factory.h>
 #include <GoldSrcExt/client_vgui_ext.h>
 #include <GoldSrcExt/command_ext.h>
 #include <GoldSrcExt/download_ext.h>
@@ -1984,6 +1985,20 @@ int TestClientUIContracts()
                   "ShowVGUIMenu must not abort: the client DLL calls it");
 
     CHECK(std::string(goldsrcext::kGoldSrcVGUIMenuExtInterfaceName) == "GoldSrcClientExt_VGUIMenu_001");
+
+    // The engine's factory, which the engine hands a client DLL that provides IGoldSrcClientEngineFactory.
+    using goldsrcext::IGoldSrcClientEngineFactory;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcClientEngineFactory>,
+                  "IGoldSrcClientEngineFactory must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcClientEngineFactory>,
+                  "IGoldSrcClientEngineFactory must be a pure virtual interface");
+    static_assert(std::is_same_v<goldsrcext::EngineFactoryFn, void* (*)(const char*, int*)>,
+                  "EngineFactoryFn must have the signature of Valve's CreateInterfaceFn");
+    static_assert(noexcept(std::declval<IGoldSrcClientEngineFactory&>().SetEngineFactory(nullptr)),
+                  "SetEngineFactory must not throw: the engine calls it while it loads the client DLL");
+
+    CHECK(std::string(goldsrcext::kGoldSrcClientEngineFactoryInterfaceName) == "GoldSrcClientDll_EngineFactory_001");
 
     // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
     using goldsrcext::IGoldSrcVoiceTweakExt;
