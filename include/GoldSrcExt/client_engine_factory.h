@@ -33,8 +33,8 @@ class IGoldSrcClientEngineFactory : public ::IBaseInterface
 public:
     ~IGoldSrcClientEngineFactory() noexcept override = default;
 
-    // Hands the client DLL the engine's factory, never null, valid while the engine runs. The client DLL queries the
-    // services it uses here; the interfaces they return stay valid as long.
+    // Hands the client DLL the engine's factory. The factory is never null and stays valid while the engine runs; the
+    // client DLL queries the services it uses here, and the interfaces they return stay valid as long.
     virtual void SetEngineFactory(EngineFactoryFn engineFactory) noexcept = 0;
 };
 
