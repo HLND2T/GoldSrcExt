@@ -23,6 +23,7 @@
 #include <GoldSrcExt/svencoop/server/entity_op_ext.h>
 #include <GoldSrcExt/svencoop/server/playermove_ext.h>
 #include <GoldSrcExt/user_message_ext.h>
+#include <GoldSrcExt/vgui_menu_ext.h>
 #include <GoldSrcExt/video_ext.h>
 #include <GoldSrcExt/voice_tweak_ext.h>
 
@@ -1971,6 +1972,18 @@ int TestClientUIContracts()
 
     CHECK(std::string(goldsrcext::kGoldSrcNativeHudExtInterfaceName) == "GoldSrcClientExt_NativeHud_001");
     CHECK(std::string(goldsrcext::kGoldSrcClientNativeHudInterfaceName) == "GoldSrcClientDll_NativeHud_001");
+
+    // The client DLL's VGUI menus: the hook plugins register and the dispatch the client DLL calls.
+    using goldsrcext::IGoldSrcVGUIMenuExt;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcVGUIMenuExt>,
+                  "IGoldSrcVGUIMenuExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcVGUIMenuExt>,
+                  "IGoldSrcVGUIMenuExt must be a pure virtual interface");
+    static_assert(noexcept(std::declval<IGoldSrcVGUIMenuExt&>().ShowVGUIMenu(0, nullptr)),
+                  "ShowVGUIMenu must not abort: the client DLL calls it");
+
+    CHECK(std::string(goldsrcext::kGoldSrcVGUIMenuExtInterfaceName) == "GoldSrcClientExt_VGUIMenu_001");
 
     // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
     using goldsrcext::IGoldSrcVoiceTweakExt;
