@@ -1856,8 +1856,10 @@ int TestProtobufContracts()
                   "ProtobufRecordFlags must be a 32-bit value");
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterSender(0, 0, 0)),
                   "RegisterSender must not throw");
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterReceiver(0, 0, 0, nullptr, nullptr, nullptr)),
-                  "RegisterReceiver must not throw");
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::RegisterReceiver),
+                                 goldsrcext::ProtobufHandle (IGoldSrcProtobufExt::*)(std::uint16_t, std::uint32_t, std::uint32_t, std::uint32_t,
+                                                                                     goldsrcext::ProtobufValidateFn, goldsrcext::ProtobufReceiveFn, void*) noexcept>,
+                  "RegisterReceiver takes its options after maxPayloadBytes and must not throw");
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().Unregister(0)),
                   "Unregister must not throw");
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
@@ -1872,9 +1874,15 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufRecordAll == (goldsrcext::kProtobufRecordReliableGame | goldsrcext::kProtobufRecordRealtimeGame | goldsrcext::kProtobufRecordRealtimeEvents),
                   "kProtobufRecordAll combines every record");
 
+    // Receiver options are a separate set of bits, never a record.
+    static_assert(sizeof(goldsrcext::ProtobufReceiverOptions) == sizeof(std::uint32_t),
+                  "ProtobufReceiverOptions must be a 32-bit value");
+    static_assert(goldsrcext::kProtobufReceiverOptionsNone == 0, "kProtobufReceiverOptionsNone is zero");
+    static_assert(goldsrcext::kProtobufReceiverExcludeFromDemo == 1u << 0, "kProtobufReceiverExcludeFromDemo is bit 0");
+
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_002");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_002");
     return 0;
 }
 

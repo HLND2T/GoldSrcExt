@@ -8,8 +8,8 @@ namespace goldsrcext
 {
 
 // Query the local side's service through the engine factory. Either service may be absent.
-inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_001";
-inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_001";
+inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_002";
+inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_002";
 
 using ProtobufHandle = std::uint64_t;
 
@@ -27,6 +27,17 @@ enum ProtobufRecordFlags : std::uint32_t
     kProtobufRecordRealtimeEvents = 1u << 2,
 
     kProtobufRecordAll = kProtobufRecordReliableGame | kProtobufRecordRealtimeGame | kProtobufRecordRealtimeEvents,
+};
+
+// Local policies of a client receiver, combined with bitwise or. They never select a record,
+// never reach the peer and never appear in a callback. Server receivers pass none.
+enum ProtobufReceiverOptions : std::uint32_t
+{
+    kProtobufReceiverOptionsNone = 0,
+
+    // Keeps this type out of demos: recording omits it, and playback skips it without calling
+    // validate or receive. Use it for session, private or diagnostic data.
+    kProtobufReceiverExcludeFromDemo = 1u << 0,
 };
 
 // Parse and validate one serialized message without side effects. A false result rejects
@@ -56,12 +67,17 @@ public:
     ~IGoldSrcProtobufExt() noexcept override = default;
 
     // Zero means failure. records combines ProtobufRecordFlags. maxPayloadBytes excludes the envelope.
-    // Both callbacks are required.
     virtual ProtobufHandle RegisterSender(std::uint16_t id, std::uint32_t records, std::uint32_t maxPayloadBytes) noexcept = 0;
+
+    // Same as RegisterSender, and both callbacks are required. options combines
+    // ProtobufReceiverOptions. A client receiver without kProtobufReceiverExcludeFromDemo is
+    // recorded in demos and replayed from them. Opting in by default keeps playback complete.
+    // A server receiver passes kProtobufReceiverOptionsNone, and any other value fails.
     virtual ProtobufHandle RegisterReceiver(
         std::uint16_t      id,
         std::uint32_t      records,
         std::uint32_t      maxPayloadBytes,
+        std::uint32_t      options,
         ProtobufValidateFn validate,
         ProtobufReceiveFn  receive,
         void*              userData) noexcept = 0;
