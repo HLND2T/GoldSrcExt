@@ -8,8 +8,8 @@ namespace goldsrcext
 {
 
 // Query the local side's service through the engine factory. Either service may be absent.
-inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_001";
-inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_001";
+inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_002";
+inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_002";
 
 using ProtobufHandle = std::uint64_t;
 
@@ -27,6 +27,10 @@ enum ProtobufRecordFlags : std::uint32_t
     kProtobufRecordRealtimeEvents = 1u << 2,
 
     kProtobufRecordAll = kProtobufRecordReliableGame | kProtobufRecordRealtimeGame | kProtobufRecordRealtimeEvents,
+
+    // Client RegisterReceiver only. Combine with at least one record to exclude this
+    // type from demo recording and playback, including its validation callback.
+    kProtobufRecordNoDemoRecording = 1u << 3,
 };
 
 // Parse and validate one serialized message without side effects. A false result rejects
@@ -56,7 +60,7 @@ public:
     ~IGoldSrcProtobufExt() noexcept override = default;
 
     // Zero means failure. records combines ProtobufRecordFlags. maxPayloadBytes excludes the envelope.
-    // Both callbacks are required.
+    // Both callbacks are required. Client receivers allow demo recording and playback by default.
     virtual ProtobufHandle RegisterSender(std::uint16_t id, std::uint32_t records, std::uint32_t maxPayloadBytes) noexcept = 0;
     virtual ProtobufHandle RegisterReceiver(
         std::uint16_t      id,

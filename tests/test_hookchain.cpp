@@ -1869,12 +1869,13 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufRecordReliableGame == 1u << 0, "kProtobufRecordReliableGame is bit 0");
     static_assert(goldsrcext::kProtobufRecordRealtimeGame == 1u << 1, "kProtobufRecordRealtimeGame is bit 1");
     static_assert(goldsrcext::kProtobufRecordRealtimeEvents == 1u << 2, "kProtobufRecordRealtimeEvents is bit 2");
+    static_assert(goldsrcext::kProtobufRecordNoDemoRecording == 1u << 3, "NoDemoRecording is a registration option");
     static_assert(goldsrcext::kProtobufRecordAll == (goldsrcext::kProtobufRecordReliableGame | goldsrcext::kProtobufRecordRealtimeGame | goldsrcext::kProtobufRecordRealtimeEvents),
                   "kProtobufRecordAll combines every record");
 
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_002");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_002");
     return 0;
 }
 
