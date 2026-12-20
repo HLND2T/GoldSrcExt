@@ -15,9 +15,9 @@
 #include <GoldSrcExt/options_dialog_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/protobuf_ext.h>
-#include <GoldSrcExt/server_engine_factory.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/scene_view_ext.h>
+#include <GoldSrcExt/server_engine_factory.h>
 #include <GoldSrcExt/server_physics_ext.h>
 #include <GoldSrcExt/standalone_view_ext.h>
 #include <GoldSrcExt/svencoop/server/angelscript_ext.h>
@@ -1832,6 +1832,52 @@ void ReplaceTempEntAddCallback(IHookChain<void, double, double, double, tempent_
     chain->CallNext(frametime, clientTime, gravity, ppFree, ppActive, pfnAdd == &CountTempEntAdd ? &ReplacementTempEntAdd : pfnAdd, pfnSound);
 }
 
+// The Protobuf messaging services of both sides and the game DLL's engine factory.
+int TestProtobufContracts()
+{
+    using goldsrcext::IGoldSrcProtobufExt;
+    using goldsrcext::IGoldSrcServerEngineFactory;
+    using goldsrcext::ProtobufRecordFlags;
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcServerEngineFactory>,
+                  "IGoldSrcServerEngineFactory must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcServerEngineFactory>,
+                  "IGoldSrcServerEngineFactory must be a pure virtual interface");
+    static_assert(noexcept(std::declval<IGoldSrcServerEngineFactory&>().SetEngineFactory(nullptr)),
+                  "SetEngineFactory must not throw: the engine calls it while it loads the game DLL");
+
+    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcProtobufExt>,
+                  "IGoldSrcProtobufExt must derive from ::IBaseInterface");
+    static_assert(std::is_abstract_v<IGoldSrcProtobufExt>,
+                  "IGoldSrcProtobufExt must be a pure virtual interface");
+    static_assert(sizeof(goldsrcext::ProtobufHandle) == sizeof(std::uint64_t),
+                  "ProtobufHandle must be a 64-bit value");
+    static_assert(sizeof(ProtobufRecordFlags) == sizeof(std::uint32_t),
+                  "ProtobufRecordFlags must be a 32-bit value");
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterSender(0, 0, 0)),
+                  "RegisterSender must not throw");
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterReceiver(0, 0, 0, nullptr, nullptr, nullptr)),
+                  "RegisterReceiver must not throw");
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().Unregister(0)),
+                  "Unregister must not throw");
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
+                                 bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufRecordFlags,
+                                                               const std::uint8_t*, std::uint32_t)>,
+                  "Send may abort the host frame, so it is not noexcept");
+
+    // The record bits are part of the frozen contract.
+    static_assert(goldsrcext::kProtobufRecordReliableGame == 1u << 0, "kProtobufRecordReliableGame is bit 0");
+    static_assert(goldsrcext::kProtobufRecordRealtimeGame == 1u << 1, "kProtobufRecordRealtimeGame is bit 1");
+    static_assert(goldsrcext::kProtobufRecordRealtimeEvents == 1u << 2, "kProtobufRecordRealtimeEvents is bit 2");
+    static_assert(goldsrcext::kProtobufRecordAll == (goldsrcext::kProtobufRecordReliableGame | goldsrcext::kProtobufRecordRealtimeGame | goldsrcext::kProtobufRecordRealtimeEvents),
+                  "kProtobufRecordAll combines every record");
+
+    CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
+    return 0;
+}
+
 int TestFunctionPointerArguments()
 {
     CHookChainHost<void, double, double, double, tempent_s**, tempent_s**, TempEntAddFn, TempEntSoundFn> host;
@@ -2001,27 +2047,6 @@ int TestClientUIContracts()
                   "SetEngineFactory must not throw: the engine calls it while it loads the client DLL");
 
     CHECK(std::string(goldsrcext::kGoldSrcClientEngineFactoryInterfaceName) == "GoldSrcClientDll_EngineFactory_001");
-
-    using goldsrcext::IGoldSrcServerEngineFactory;
-    using goldsrcext::IGoldSrcProtobufExt;
-    using goldsrcext::ProtobufMessageKind;
-
-    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcServerEngineFactory>);
-    static_assert(std::is_abstract_v<IGoldSrcServerEngineFactory>);
-    static_assert(noexcept(std::declval<IGoldSrcServerEngineFactory&>().SetEngineFactory(nullptr)));
-    static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcProtobufExt>);
-    static_assert(std::is_abstract_v<IGoldSrcProtobufExt>);
-    static_assert(sizeof(goldsrcext::ProtobufHandle) == sizeof(std::uint64_t));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterSender(0, 0, 0)));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterReceiver(0, 0, 0, nullptr, nullptr, nullptr)));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().UnregisterMessage(0)));
-    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
-                                 bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufMessageKind,
-                                                               const std::uint8_t*, std::uint32_t)>);
-    CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
-    static_assert((ProtobufMessageKind::ReliableGame | ProtobufMessageKind::RealtimeGame | ProtobufMessageKind::RealtimeEvents) == 7u);
 
     // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
     using goldsrcext::IGoldSrcVoiceTweakExt;
@@ -2280,6 +2305,8 @@ int main()
     if (TestPluginContract() != 0)
         return 1;
     if (TestClientUIContracts() != 0)
+        return 1;
+    if (TestProtobufContracts() != 0)
         return 1;
     if (TestFunctionPointerArguments() != 0)
         return 1;

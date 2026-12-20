@@ -1,6 +1,7 @@
 #pragma once
 
-#include <GoldSrcExt/client_engine_factory.h> // EngineFactoryFn
+#include <GoldSrcExt/base_interface.h>
+#include <GoldSrcExt/engine_factory.h>
 
 namespace goldsrcext
 {

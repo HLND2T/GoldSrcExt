@@ -13,12 +13,20 @@ inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcSe
 
 using ProtobufHandle = std::uint64_t;
 
-// Combine flags for registration. Each send and receive names exactly one record.
-enum ProtobufMessageKind : std::uint32_t
+// The SNS game records a message can travel in. Registration combines them with bitwise or;
+// each send and each receive names exactly one.
+enum ProtobufRecordFlags : std::uint32_t
 {
-    ReliableGame   = 1u << 0, // Ordered with other reliable game commands.
-    RealtimeGame   = 1u << 1, // Attached to the next Move or snapshot. May be lost with it or omitted for space.
-    RealtimeEvents = 1u << 2  // Independent unreliable events.
+    // Ordered with other reliable game commands.
+    kProtobufRecordReliableGame = 1u << 0,
+
+    // Attached to the next Move or snapshot. May be lost with it or omitted for space.
+    kProtobufRecordRealtimeGame = 1u << 1,
+
+    // Independent unreliable events.
+    kProtobufRecordRealtimeEvents = 1u << 2,
+
+    kProtobufRecordAll = kProtobufRecordReliableGame | kProtobufRecordRealtimeGame | kProtobufRecordRealtimeEvents,
 };
 
 // Parse and validate one serialized message without side effects. A false result rejects
@@ -31,7 +39,7 @@ using ProtobufValidateFn = bool (*)(void* userData, const std::uint8_t* payload,
 using ProtobufReceiveFn = void (*)(
     void*               userData,
     std::int32_t        player,
-    ProtobufMessageKind record,
+    ProtobufRecordFlags record,
     std::uint32_t       sequence,
     const std::uint8_t* payload,
     std::uint32_t       bytes);
@@ -47,7 +55,8 @@ class IGoldSrcProtobufExt : public ::IBaseInterface
 public:
     ~IGoldSrcProtobufExt() noexcept override = default;
 
-    // Zero means failure. maxPayloadBytes excludes the envelope. Both callbacks are required.
+    // Zero means failure. records combines ProtobufRecordFlags. maxPayloadBytes excludes the envelope.
+    // Both callbacks are required.
     virtual ProtobufHandle RegisterSender(std::uint16_t id, std::uint32_t records, std::uint32_t maxPayloadBytes) noexcept = 0;
     virtual ProtobufHandle RegisterReceiver(
         std::uint16_t      id,
@@ -59,7 +68,10 @@ public:
 
     // Unregister before unloading or freeing userData. May be called from receive. Already
     // copied outbound bytes remain queued. A stale or foreign handle returns false.
-    virtual bool UnregisterMessage(ProtobufHandle handle) noexcept = 0;
+    // When the client or game DLL unloads, the engine releases every registration left on that
+    // side, including those of plugins. This is only a safety net and does not cover plugins
+    // that unload earlier.
+    virtual bool Unregister(ProtobufHandle handle) noexcept = 0;
 
     // Copies a complete serialized message for an active SNS player. True means queued locally.
     // False includes unsupported transport, wrong side, invalid handle, disallowed record,
@@ -67,7 +79,7 @@ public:
     virtual bool Send(
         ProtobufHandle      sender,
         std::int32_t        player,
-        ProtobufMessageKind record,
+        ProtobufRecordFlags record,
         const std::uint8_t* payload,
         std::uint32_t       bytes) = 0;
 };
