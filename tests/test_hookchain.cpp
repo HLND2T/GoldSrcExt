@@ -1850,20 +1850,22 @@ int TestProtobufContracts()
                   "IGoldSrcProtobufExt must derive from ::IBaseInterface");
     static_assert(std::is_abstract_v<IGoldSrcProtobufExt>,
                   "IGoldSrcProtobufExt must be a pure virtual interface");
+    static_assert(goldsrcext::kProtobufMaxMessageNameBytes == 127, "Protocol names take at most 127 bytes");
     static_assert(sizeof(goldsrcext::ProtobufHandle) == sizeof(std::uint64_t),
                   "ProtobufHandle must be a 64-bit value");
     static_assert(sizeof(ProtobufRecordFlags) == sizeof(std::uint32_t),
                   "ProtobufRecordFlags must be a 32-bit value");
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterSender(0, 0, 0)),
-                  "RegisterSender must not throw");
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::RegisterSender),
+                                 goldsrcext::ProtobufHandle (IGoldSrcProtobufExt::*)(std::uint16_t, const char*, std::uint32_t, std::uint32_t) noexcept>,
+                  "RegisterSender takes the name after the ID and must not throw");
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::RegisterReceiver),
-                                 goldsrcext::ProtobufHandle (IGoldSrcProtobufExt::*)(std::uint16_t, std::uint32_t, std::uint32_t, std::uint32_t,
+                                 goldsrcext::ProtobufHandle (IGoldSrcProtobufExt::*)(std::uint16_t, const char*, std::uint32_t, std::uint32_t, goldsrcext::ProtobufReceiverOptions,
                                                                                      goldsrcext::ProtobufValidateFn, goldsrcext::ProtobufReceiveFn, void*) noexcept>,
                   "RegisterReceiver takes its options after maxPayloadBytes and must not throw");
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().Unregister(0)),
                   "Unregister must not throw");
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::GetPeerReceiver),
-                                 bool (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags, std::uint32_t*) const noexcept>,
+                                 bool (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, const char*, ProtobufRecordFlags, std::uint32_t*) const noexcept>,
                   "GetPeerReceiver reports the peer's payload limit through a pointer and must not throw");
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
                                  bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufRecordFlags,
@@ -1884,8 +1886,8 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufReceiverExcludeFromDemo == 1u << 0, "kProtobufReceiverExcludeFromDemo is bit 0");
 
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_003");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_003");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_004");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_004");
     return 0;
 }
 
