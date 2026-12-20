@@ -27,10 +27,17 @@ enum ProtobufRecordFlags : std::uint32_t
     kProtobufRecordRealtimeEvents = 1u << 2,
 
     kProtobufRecordAll = kProtobufRecordReliableGame | kProtobufRecordRealtimeGame | kProtobufRecordRealtimeEvents,
+};
 
-    // Client RegisterReceiver only. Combine with at least one record to exclude this
-    // type from demo recording and playback, including its validation callback.
-    kProtobufRecordNoDemoRecording = 1u << 3,
+// Local policies of a client receiver, combined with bitwise or. They never select a record,
+// never reach the peer and never appear in a callback. Server receivers pass none.
+enum ProtobufReceiverOptions : std::uint32_t
+{
+    kProtobufReceiverOptionsNone = 0,
+
+    // Keeps this type out of demos: recording omits it, and playback skips it without calling
+    // validate or receive. Use it for session, private or diagnostic data.
+    kProtobufReceiverExcludeFromDemo = 1u << 0,
 };
 
 // Parse and validate one serialized message without side effects. A false result rejects
@@ -60,12 +67,17 @@ public:
     ~IGoldSrcProtobufExt() noexcept override = default;
 
     // Zero means failure. records combines ProtobufRecordFlags. maxPayloadBytes excludes the envelope.
-    // Both callbacks are required. Client receivers allow demo recording and playback by default.
     virtual ProtobufHandle RegisterSender(std::uint16_t id, std::uint32_t records, std::uint32_t maxPayloadBytes) noexcept = 0;
+
+    // Same as RegisterSender, and both callbacks are required. options combines
+    // ProtobufReceiverOptions. A client receiver without kProtobufReceiverExcludeFromDemo is
+    // recorded in demos and replayed from them. Opting in by default keeps playback complete.
+    // A server receiver passes kProtobufReceiverOptionsNone, and any other value fails.
     virtual ProtobufHandle RegisterReceiver(
         std::uint16_t      id,
         std::uint32_t      records,
         std::uint32_t      maxPayloadBytes,
+        std::uint32_t      options,
         ProtobufValidateFn validate,
         ProtobufReceiveFn  receive,
         void*              userData) noexcept = 0;
