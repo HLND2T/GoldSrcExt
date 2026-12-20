@@ -1862,6 +1862,10 @@ int TestProtobufContracts()
                   "RegisterReceiver takes its options after maxPayloadBytes and must not throw");
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().Unregister(0)),
                   "Unregister must not throw");
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::IsMessageSupported),
+                                 bool (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags) const noexcept>);
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::GetMaxPayloadBytes),
+                                 std::uint32_t (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags) const noexcept>);
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
                                  bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufRecordFlags,
                                                                const std::uint8_t*, std::uint32_t)>,
@@ -1881,8 +1885,8 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufReceiverExcludeFromDemo == 1u << 0, "kProtobufReceiverExcludeFromDemo is bit 0");
 
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_002");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_002");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_003");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_003");
     return 0;
 }
 

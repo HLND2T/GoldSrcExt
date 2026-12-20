@@ -8,8 +8,8 @@ namespace goldsrcext
 {
 
 // Query the local side's service through the engine factory. Either service may be absent.
-inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_002";
-inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_002";
+inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_003";
+inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_003";
 
 using ProtobufHandle = std::uint64_t;
 
@@ -89,9 +89,15 @@ public:
     // that unload earlier.
     virtual bool Unregister(ProtobufHandle handle) noexcept = 0;
 
+    // Query the active peer's receiver for a single record. Player zero is the client uplink.
+    // The limit is the advertised payload size. Zero can also denote a supported empty message.
+    // Local sender registration and available queue space are checked separately by Send.
+    virtual bool IsMessageSupported(std::int32_t player, std::uint16_t messageId, ProtobufRecordFlags record) const noexcept = 0;
+    virtual std::uint32_t GetMaxPayloadBytes(std::int32_t player, std::uint16_t messageId, ProtobufRecordFlags record) const noexcept = 0;
+
     // Copies a complete serialized message for an active SNS player. True means queued locally.
     // False includes unsupported transport, wrong side, invalid handle, disallowed record,
-    // oversize or no room. No automatic fragmentation or fallback. May abort the host frame.
+    // missing peer receiver, oversize or no room. No automatic fragmentation or fallback. May abort the host frame.
     virtual bool Send(
         ProtobufHandle      sender,
         std::int32_t        player,
