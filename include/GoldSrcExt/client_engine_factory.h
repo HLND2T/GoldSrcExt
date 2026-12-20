@@ -1,16 +1,13 @@
 #pragma once
 
 #include <GoldSrcExt/base_interface.h>
+#include <GoldSrcExt/engine_factory.h>
 
 namespace goldsrcext
 {
 
 // Interface name passed to the client DLL's CreateInterface factory.
 inline constexpr const char* kGoldSrcClientEngineFactoryInterfaceName = "GoldSrcClientDll_EngineFactory_001";
-
-// The engine's CreateInterface factory, as Valve's CreateInterfaceFn (public/interface.h): returns the engine's
-// interface `pName`, or null, and stores 0 (IFACE_OK) or 1 (IFACE_FAILED) in `pReturnCode` when it is not null.
-using EngineFactoryFn = void* (*)(const char* pName, int* pReturnCode);
 
 // What a client DLL provides, through its own CreateInterface, to be handed the engine's CreateInterface factory, from
 // which it obtains the engine's services for client DLLs (e.g. IGoldSrcVGUIMenuExt, vgui_menu_ext.h). For a client
