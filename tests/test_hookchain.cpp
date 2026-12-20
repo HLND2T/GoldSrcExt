@@ -2021,7 +2021,7 @@ int TestClientUIContracts()
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
     CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
     CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
-    CHECK((ProtobufRecord::ReliableGame | ProtobufRecord::RealtimeGame | ProtobufRecord::RealtimeEvents) == 7u);
+    static_assert((ProtobufRecord::ReliableGame | ProtobufRecord::RealtimeGame | ProtobufRecord::RealtimeEvents) == 7u);
 
     // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
     using goldsrcext::IGoldSrcVoiceTweakExt;
