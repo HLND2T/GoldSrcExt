@@ -14,7 +14,7 @@ inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcSe
 using ProtobufHandle = std::uint64_t;
 
 // Combine flags for registration. Each send and receive names exactly one record.
-enum ProtobufRecord : std::uint32_t
+enum ProtobufMessageKind : std::uint32_t
 {
     ReliableGame   = 1u << 0, // Ordered with other reliable game commands.
     RealtimeGame   = 1u << 1, // Attached to the next Move or snapshot. May be lost with it or omitted for space.
@@ -31,7 +31,7 @@ using ProtobufValidateFn = bool (*)(void* userData, const std::uint8_t* payload,
 using ProtobufReceiveFn = void (*)(
     void*               userData,
     std::int32_t        player,
-    ProtobufRecord      record,
+    ProtobufMessageKind record,
     std::uint32_t       sequence,
     const std::uint8_t* payload,
     std::uint32_t       bytes);
@@ -67,7 +67,7 @@ public:
     virtual bool Send(
         ProtobufHandle      sender,
         std::int32_t        player,
-        ProtobufRecord      record,
+        ProtobufMessageKind record,
         const std::uint8_t* payload,
         std::uint32_t       bytes) = 0;
 };

@@ -2004,7 +2004,7 @@ int TestClientUIContracts()
 
     using goldsrcext::IGoldSrcServerEngineFactory;
     using goldsrcext::IGoldSrcProtobufExt;
-    using goldsrcext::ProtobufRecord;
+    using goldsrcext::ProtobufMessageKind;
 
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcServerEngineFactory>);
     static_assert(std::is_abstract_v<IGoldSrcServerEngineFactory>);
@@ -2016,12 +2016,12 @@ int TestClientUIContracts()
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterReceiver(0, 0, 0, nullptr, nullptr, nullptr)));
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().UnregisterMessage(0)));
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
-                                 bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufRecord,
+                                 bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufMessageKind,
                                                                const std::uint8_t*, std::uint32_t)>);
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
     CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_001");
     CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_001");
-    static_assert((ProtobufRecord::ReliableGame | ProtobufRecord::RealtimeGame | ProtobufRecord::RealtimeEvents) == 7u);
+    static_assert((ProtobufMessageKind::ReliableGame | ProtobufMessageKind::RealtimeGame | ProtobufMessageKind::RealtimeEvents) == 7u);
 
     // The voice controls of a plugin's voice settings, numbered as HLSDK's VoiceTweakControl.
     using goldsrcext::IGoldSrcVoiceTweakExt;
