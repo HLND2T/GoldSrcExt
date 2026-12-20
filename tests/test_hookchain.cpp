@@ -1862,10 +1862,9 @@ int TestProtobufContracts()
                   "RegisterReceiver takes its options after maxPayloadBytes and must not throw");
     static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().Unregister(0)),
                   "Unregister must not throw");
-    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::IsMessageSupported),
-                                 bool (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags) const noexcept>);
-    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::GetMaxPayloadBytes),
-                                 std::uint32_t (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags) const noexcept>);
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::GetPeerReceiver),
+                                 bool (IGoldSrcProtobufExt::*)(std::int32_t, std::uint16_t, ProtobufRecordFlags, std::uint32_t*) const noexcept>,
+                  "GetPeerReceiver reports the peer's payload limit through a pointer and must not throw");
     static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::Send),
                                  bool (IGoldSrcProtobufExt::*)(goldsrcext::ProtobufHandle, std::int32_t, ProtobufRecordFlags,
                                                                const std::uint8_t*, std::uint32_t)>,

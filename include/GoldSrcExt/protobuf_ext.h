@@ -56,8 +56,8 @@ using ProtobufReceiveFn = void (*)(
     std::uint32_t       bytes);
 
 // Main thread only. Generated types and their runtimes stay in the modules that own them.
-// Both ends agree on the schema and nonzero ID per direction before use. Registration is local,
-// without peer discovery. Unknown optional messages are skipped by supporting receivers.
+// Both ends agree on the schema and nonzero ID per direction before use. Receivers are advertised
+// to the peer; senders stay local. Unknown optional messages are skipped by supporting receivers.
 // The engine reserves client-to-server ID 1 for Move. A listen server registers each side
 // independently. Each side can register one sender and one receiver per ID.
 // Virtual slots and signatures under these version strings are frozen.
@@ -89,15 +89,21 @@ public:
     // that unload earlier.
     virtual bool Unregister(ProtobufHandle handle) noexcept = 0;
 
-    // Query the active peer's receiver for a single record. Player zero is the client uplink.
-    // The limit is the advertised payload size. Zero can also denote a supported empty message.
-    // Local sender registration and available queue space are checked separately by Send.
-    virtual bool IsMessageSupported(std::int32_t player, std::uint16_t messageId, ProtobufRecordFlags record) const noexcept = 0;
-    virtual std::uint32_t GetMaxPayloadBytes(std::int32_t player, std::uint16_t messageId, ProtobufRecordFlags record) const noexcept = 0;
+    // Whether the active peer has a receiver of id for a single record. player is zero on the client
+    // and one-based on the server, as in ProtobufReceiveFn. On success, a non-null maxPayloadBytes
+    // receives the advertised limit, which may be zero for an empty message. Returns false, leaving
+    // *maxPayloadBytes unchanged, when the player has no SNS peer or the peer has no such receiver.
+    // Choose the legacy encoding then. Send checks the local sender and the queue space separately.
+    virtual bool GetPeerReceiver(
+        std::int32_t        player,
+        std::uint16_t       id,
+        ProtobufRecordFlags record,
+        std::uint32_t*      maxPayloadBytes) const noexcept = 0;
 
     // Copies a complete serialized message for an active SNS player. True means queued locally.
     // False includes unsupported transport, wrong side, invalid handle, disallowed record,
-    // missing peer receiver, oversize or no room. No automatic fragmentation or fallback. May abort the host frame.
+    // missing peer receiver, oversize or no room. No automatic fragmentation or fallback.
+    // May abort the host frame.
     virtual bool Send(
         ProtobufHandle      sender,
         std::int32_t        player,
