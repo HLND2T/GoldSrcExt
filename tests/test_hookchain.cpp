@@ -15,6 +15,7 @@
 #include <GoldSrcExt/options_dialog_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/protobuf_ext.h>
+#include <GoldSrcExt/data_blob.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/scene_view_ext.h>
 #include <GoldSrcExt/server_engine_factory.h>
@@ -1926,6 +1927,26 @@ int TestProtobufContracts()
         std::uint32_t,
         std::uint32_t*) noexcept;
     using ObjectControlFn = bool (Ext::*)(Handle, std::int32_t, std::uint32_t) noexcept;
+    using Blob            = goldsrcext::IGoldSrcDataBlob;
+    using Writer          = goldsrcext::IGoldSrcMutableDataBlob;
+    using Factory         = goldsrcext::IGoldSrcDataBlobFactory;
+    using SendBlobFn      = goldsrcext::ProtobufObjectSendResult (Ext::*)(Handle, std::int32_t, Blob*, std::uint32_t*) noexcept;
+    using CreateFn        = bool (Factory::*)(std::uint32_t, Writer**) noexcept;
+    using CopyFn          = bool (Factory::*)(const void*, std::uint32_t, Blob**) noexcept;
+    static_assert(std::is_abstract_v<Factory> && std::is_base_of_v<::IBaseInterface, Factory>);
+    static_assert(std::is_abstract_v<Blob> && std::is_base_of_v<::IBaseInterface, Blob>);
+    static_assert(std::is_base_of_v<Blob, Writer> && !std::is_destructible_v<Writer> && !std::is_destructible_v<Blob>);
+    static_assert(std::is_same_v<decltype(&Blob::AddRef), void (Blob::*)() noexcept>);
+    static_assert(std::is_same_v<decltype(&Blob::Release), void (Blob::*)() noexcept>);
+    static_assert(std::is_same_v<decltype(&Blob::GetSize), std::uint32_t (Blob::*)() const noexcept>);
+    static_assert(std::is_same_v<decltype(&Blob::GetCapacity), std::uint32_t (Blob::*)() const noexcept>);
+    static_assert(std::is_same_v<decltype(&Blob::GetConstDataPtr), const void* (Blob::*)() const noexcept>);
+    static_assert(std::is_same_v<decltype(&Blob::IsSealed), bool (Blob::*)() const noexcept>);
+    static_assert(std::is_same_v<decltype(&Writer::GetDataPtr), void* (Writer::*)() noexcept>);
+    static_assert(std::is_same_v<decltype(&Writer::Seal), void (Writer::*)() noexcept>);
+    static_assert(std::is_same_v<decltype(&Factory::Create), CreateFn>);
+    static_assert(std::is_same_v<decltype(&Factory::CreateCopy), CopyFn>);
+    static_assert(std::is_same_v<decltype(&Ext::SendObjectBlob), SendBlobFn>);
     static_assert(std::is_same_v<decltype(&Ext::RegisterObjectSender), RegisterObjectSenderFn>, "RegisterObjectSender signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::RegisterObjectReceiver), RegisterObjectReceiverFn>, "RegisterObjectReceiver signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::GetPeerObjectReceiver), GetPeerObjectReceiverFn>, "GetPeerObjectReceiver signature is frozen");
@@ -1933,8 +1954,9 @@ int TestProtobufContracts()
     static_assert(std::is_same_v<decltype(&Ext::CancelObject), ObjectControlFn>, "CancelObject signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::AwaitObject), ObjectControlFn>, "AwaitObject signature is frozen");
 
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_005");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_005");
+    CHECK(std::string(goldsrcext::kGoldSrcDataBlobFactoryInterfaceName) == "GoldSrcDataBlobFactory_001");
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_006");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_006");
     return 0;
 }
 

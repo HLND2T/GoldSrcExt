@@ -21,8 +21,9 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/engine_factory.h` — `EngineFactoryFn`, the engine's `CreateInterface` factory (Valve's `CreateInterfaceFn`) that the engine hands to client and game DLLs asking for it.
 - `GoldSrcExt/client_engine_factory.h` — `IGoldSrcClientEngineFactory` (`"GoldSrcClientDll_EngineFactory_001"`), deriving from `::IBaseInterface`, which a client DLL provides through its own `CreateInterface` for the engine to hand it the engine's `CreateInterface` factory (`EngineFactoryFn`, Valve's `CreateInterfaceFn`) once, after `Initialize` and before `HUD_Init`, so that a client DLL the engine hands no factory otherwise (the HLSDK's VGUI1 clients) can obtain the engine's services for client DLLs, such as `IGoldSrcVGUIMenuExt`.
 - `GoldSrcExt/server_engine_factory.h` — `IGoldSrcServerEngineFactory` (`"GoldSrcServerDll_EngineFactory_001"`), deriving from `::IBaseInterface`, which a game DLL provides through its own `CreateInterface` for the engine to hand it the engine's `CreateInterface` factory (`EngineFactoryFn`) once, after `GiveFnptrsToDll`, since `GiveFnptrsToDll` takes no factory. A game DLL must tolerate an engine that never hands one.
-- `GoldSrcExt/protobuf_ext.h` — `IGoldSrcProtobufExt` (`"GoldSrcClientExt_Protobuf_005"` on the client and `"GoldSrcServerExt_Protobuf_005"` on the server), deriving from `::IBaseInterface`, through which client DLLs, game DLLs and plugins register senders and receivers of their own serialized Protobuf messages by ID and send them on the host thread over SNS game records (`ProtobufRecordFlags`: `kProtobufRecordReliableGame`, `kProtobufRecordRealtimeGame`, `kProtobufRecordRealtimeEvents`). Receivers validate a payload before it is delivered. Client receivers are recorded in demos and replayed from them unless registered with the `ProtobufReceiverOptions` value `kProtobufReceiverExcludeFromDemo`, for session, private or diagnostic data; server receivers pass `kProtobufReceiverOptionsNone`. The interface requires the case-sensitive message name after the ID in both registration functions and in `GetPeerReceiver`. The query checks the ID, name and a single record and returns the advertised payload limit. Registration copies the name (1–127 ASCII letters, digits, underscores or dots). Never reuse names or IDs for incompatible messages. Rebuild modules against the new header. Receivers are advertised to the peer automatically; senders stay local. Choose the legacy encoding when the peer lacks the receiver. A failed `Send` may also mean a full queue. Unregister each handle before unloading.
-  Version `_005` adds reliable in-memory objects on HSNW V9. Register their named senders and receivers separately and use `GetPeerObjectReceiver` before `SendObject`. Choose signon, active play or both. The object methods take no default arguments; a receiver passes its `ProtobufObjectDelivery` before its callbacks, with `userData` last as in every registration. A queued send copies one serialized payload and returns a transfer ID. Use `CancelObject` while pending. For content referenced by a separate game command, register a `Referenced` receiver and call `AwaitObject` with that ID when the command arrives. The host validates and delivers a complete object once, in either arrival order. Object payloads are excluded from demos. Sender status tracks local submission, with no application-level acknowledgement.
+- `GoldSrcExt/data_blob.h` — `IGoldSrcDataBlobFactory` (`"GoldSrcDataBlobFactory_001"`) provides fixed-size, reference-counted engine buffers to both client and server modules. See [Sending a sealed object](#sending-a-sealed-object).
+- `GoldSrcExt/protobuf_ext.h` — `IGoldSrcProtobufExt` (`"GoldSrcClientExt_Protobuf_006"` on the client and `"GoldSrcServerExt_Protobuf_006"` on the server), deriving from `::IBaseInterface`, through which client DLLs, game DLLs and plugins register senders and receivers of their own serialized Protobuf messages by ID and send them on the host thread over SNS game records (`ProtobufRecordFlags`: `kProtobufRecordReliableGame`, `kProtobufRecordRealtimeGame`, `kProtobufRecordRealtimeEvents`). Receivers validate a payload before it is delivered. Client receivers are recorded in demos and replayed from them unless registered with the `ProtobufReceiverOptions` value `kProtobufReceiverExcludeFromDemo`, for session, private or diagnostic data; server receivers pass `kProtobufReceiverOptionsNone`. The interface requires the case-sensitive message name after the ID in both registration functions and in `GetPeerReceiver`. The query checks the ID, name and a single record and returns the advertised payload limit. Registration copies the name (1–127 ASCII letters, digits, underscores or dots). Never reuse names or IDs for incompatible messages. Rebuild modules against the new header. Receivers are advertised to the peer automatically; senders stay local. Choose the legacy encoding when the peer lacks the receiver. A failed `Send` may also mean a full queue. Unregister each handle before unloading.
+  Version `_006` adds `SendObjectBlob` for the reliable in-memory objects introduced in `_005` on HSNW V9. Register their named senders and receivers separately and use `GetPeerObjectReceiver` before `SendObject`. Choose signon, active play or both. The object methods take no default arguments; a receiver passes its `ProtobufObjectDelivery` before its callbacks, with `userData` last as in every registration. `SendObject` copies a borrowed byte range. `SendObjectBlob` retains the sealed storage. Both return a transfer ID on acceptance. Use `CancelObject` while pending. For content referenced by a separate game command, register a `Referenced` receiver and call `AwaitObject` with that ID when the command arrives. The host validates and delivers a complete object once, in either arrival order. Object payloads are excluded from demos. Sender status tracks local submission, with no application-level acknowledgement.
 - `GoldSrcExt/user_message_ext.h` — `IGoldSrcUserMessageExt` (`"GoldSrcClientExt_UserMessage_003"`), deriving from `::IBaseInterface`, providing a whole-function hook around the engine's dispatch of each user message to the client DLL's handler (name, size and bytes of the message), run even for messages the client DLL does not hook, and the list of the user messages the client knows (name, registered number and size).
 - `GoldSrcExt/native_hud_ext.h` — `IGoldSrcNativeHudExt` (`"GoldSrcClientExt_NativeHud_001"`), deriving from `::IBaseInterface`, through which plugins that draw HUD elements of their own suppress the drawing of the native ones (health, damage, armor, ammunition, weapon selection, flashlight, crosshair, death notices) with counted suppression handles, the elements' logic running on; and `IGoldSrcClientNativeHud` (`"GoldSrcClientDll_NativeHud_001"`), which a client DLL provides through its own `CreateInterface` for the engine to pass the suppressed elements on.
 - `GoldSrcExt/voice_tweak_ext.h` — `IGoldSrcVoiceTweakExt` (`"GoldSrcClientExt_VoiceTweak_002"`), deriving from `::IBaseInterface`, through which a plugin's own voice settings start and end the voice test and read and set the microphone's volume and boost and the other players' volume, in place of the client's legacy `IVoiceTweak` table.
@@ -42,6 +43,43 @@ All public headers live under `include/GoldSrcExt/`:
 - `GoldSrcExt/svencoop/server/playermove_ext.h` — `goldsrcext::svencoop::ISvenCoopPlayerMoveExt` (`"SvenCoopServerExt_PlayerMove_002"`), deriving from `::IBaseInterface`, providing whole-function `PlayStepSound` and `PM_PlaySoundFX_SERVER` hooks without private `CPlayerMove` member offsets.
 - `GoldSrcExt/svencoop/server/entity_hooks_ext.h` — `goldsrcext::svencoop::ISvenCoopEntityHooksExt` (`"SvenCoopServerExt_EntityHooks_002"`), deriving from `::IBaseInterface`, providing whole-function hooks for `TraceAttack`, breakable damage/death, player damage/healing, entity relationship, and grapple target classification without vtable patching or private entity member offsets.
 - `GoldSrcExt/svencoop/server/entity_op_ext.h` — `goldsrcext::svencoop::ISvenCoopEntityOpExt` (`"SvenCoopServerExt_EntityOp_002"`), single-inheriting from `goldsrcext::IGoldSrcEntityOpExt`, adding Sven Co-op entity operations (`TakeHealthCap`, `TakeArmor`, `IsRevivable`, `BeginRevive`, `EndRevive`).
+
+## Sending a sealed object
+
+Query `kGoldSrcDataBlobFactoryInterfaceName` and the local Protobuf `_006` interface from the engine factory.
+Rebuild modules using `_005`. The data factory is independent of Steam. Check that both services are available
+and that `GetPeerObjectReceiver` accepts the registered name and size before preparing an object.
+
+Write the serialized message directly into the zeroed, fixed-size allocation. For example, with Protobuf Lite,
+the caller can keep a sealed reference for retries or for other players.
+
+```cpp
+#include <GoldSrcExt/protobuf_ext.h>
+
+template <class Message>
+goldsrcext::DataBlobPtr<goldsrcext::IGoldSrcDataBlob> SerializeObject(
+    goldsrcext::IGoldSrcDataBlobFactory& factory, const Message& message)
+{
+    const auto bytes = message.ByteSizeLong();
+    if (!bytes || bytes > goldsrcext::kProtobufMaxObjectBytes)
+        return {};
+
+    goldsrcext::IGoldSrcMutableDataBlob* output{};
+    if (!factory.Create(static_cast<std::uint32_t>(bytes), &output))
+        return {};
+    goldsrcext::DataBlobPtr<goldsrcext::IGoldSrcMutableDataBlob> writer(output);
+    if (!message.SerializeToArray(writer->GetDataPtr(), static_cast<int>(bytes)))
+        return {};
+    writer->Seal();
+    return writer;
+}
+```
+
+On the host thread, pass the sealed buffer to `protobuf->SendObjectBlob(sender, player, blob.get(), &objectId)`.
+Only `Queued` writes the ID and retains the underlying bytes. Each accepted send has its own transfer ID,
+budget charge and cancellation. A `Backpressure` result lets you retry the same blob later.
+Release your reference when finished. Stop using writable pointers before `Seal()`.
+Use `CreateCopy` for a sealed snapshot of existing bytes, or `SendObject` for a single borrowed byte range.
 
 ## ABI & Portability Guarantees
 

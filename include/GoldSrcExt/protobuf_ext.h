@@ -1,6 +1,7 @@
 #pragma once
 
 #include <GoldSrcExt/base_interface.h>
+#include <GoldSrcExt/data_blob.h>
 
 #include <cstdint>
 
@@ -8,8 +9,8 @@ namespace goldsrcext
 {
 
 // Query the local side's service through the engine factory. Either service may be absent.
-inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_005";
-inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_005";
+inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_006";
+inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_006";
 
 using ProtobufHandle = std::uint64_t;
 
@@ -227,6 +228,16 @@ public:
     // True reserves the reference. Delivery takes place on the host thread after both arrive.
     // False includes stale, duplicate, unsupported and over-budget references.
     virtual bool AwaitObject(ProtobufHandle receiver, std::int32_t player, std::uint32_t objectId) noexcept = 0;
+
+    // Same limits and status contract as SendObject. Borrows a sealed blob from this
+    // engine's factory. Only Queued retains the bytes and writes objectId. Keep the
+    // caller's reference for retries or additional players, or release it immediately.
+    // Null, empty, unsealed and foreign blobs fail without queuing.
+    virtual ProtobufObjectSendResult SendObjectBlob(
+        ProtobufHandle    sender,
+        std::int32_t      player,
+        IGoldSrcDataBlob* blob,
+        std::uint32_t*    objectId) noexcept = 0;
 };
 
 } // namespace goldsrcext
