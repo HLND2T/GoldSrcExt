@@ -47,7 +47,7 @@ All public headers live under `include/GoldSrcExt/`:
 ## Sending a sealed object
 
 Query `kGoldSrcDataBlobFactoryInterfaceName` and the local Protobuf `_006` interface from the engine factory.
-Rebuild modules using `_005`. The data factory is independent of Steam. Check that both services are available
+Modules built against `_005` must be rebuilt. The data factory is independent of Steam. Check that both services are available
 and that `GetPeerObjectReceiver` accepts the registered name and size before preparing an object.
 
 Write the serialized message directly into the zeroed, fixed-size allocation. For example, with Protobuf Lite,
@@ -64,10 +64,10 @@ goldsrcext::DataBlobPtr<goldsrcext::IGoldSrcDataBlob> SerializeObject(
     if (!bytes || bytes > goldsrcext::kProtobufMaxObjectBytes)
         return {};
 
-    goldsrcext::IGoldSrcMutableDataBlob* output{};
-    if (!factory.Create(static_cast<std::uint32_t>(bytes), &output))
+    goldsrcext::IGoldSrcMutableDataBlob* pOutput{};
+    if (!factory.Create(static_cast<std::uint32_t>(bytes), &pOutput))
         return {};
-    goldsrcext::DataBlobPtr<goldsrcext::IGoldSrcMutableDataBlob> writer(output);
+    goldsrcext::DataBlobPtr<goldsrcext::IGoldSrcMutableDataBlob> writer(pOutput);
     if (!message.SerializeToArray(writer->GetDataPtr(), static_cast<int>(bytes)))
         return {};
     writer->Seal();

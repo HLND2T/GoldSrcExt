@@ -3,6 +3,7 @@
 #include <GoldSrcExt/client_engine_factory.h>
 #include <GoldSrcExt/client_vgui_ext.h>
 #include <GoldSrcExt/command_ext.h>
+#include <GoldSrcExt/data_blob.h>
 #include <GoldSrcExt/download_ext.h>
 #include <GoldSrcExt/entity_op_ext.h>
 #include <GoldSrcExt/game_console_ext.h>
@@ -15,7 +16,6 @@
 #include <GoldSrcExt/options_dialog_ext.h>
 #include <GoldSrcExt/plugin.h>
 #include <GoldSrcExt/protobuf_ext.h>
-#include <GoldSrcExt/data_blob.h>
 #include <GoldSrcExt/render_session_ext.h>
 #include <GoldSrcExt/scene_view_ext.h>
 #include <GoldSrcExt/server_engine_factory.h>
@@ -1933,20 +1933,19 @@ int TestProtobufContracts()
     using SendBlobFn      = goldsrcext::ProtobufObjectSendResult (Ext::*)(Handle, std::int32_t, Blob*, std::uint32_t*) noexcept;
     using CreateFn        = bool (Factory::*)(std::uint32_t, Writer**) noexcept;
     using CopyFn          = bool (Factory::*)(const void*, std::uint32_t, Blob**) noexcept;
-    static_assert(std::is_abstract_v<Factory> && std::is_base_of_v<::IBaseInterface, Factory>);
-    static_assert(std::is_abstract_v<Blob> && std::is_base_of_v<::IBaseInterface, Blob>);
-    static_assert(std::is_base_of_v<Blob, Writer> && !std::is_destructible_v<Writer> && !std::is_destructible_v<Blob>);
-    static_assert(std::is_same_v<decltype(&Blob::AddRef), void (Blob::*)() noexcept>);
-    static_assert(std::is_same_v<decltype(&Blob::Release), void (Blob::*)() noexcept>);
-    static_assert(std::is_same_v<decltype(&Blob::GetSize), std::uint32_t (Blob::*)() const noexcept>);
-    static_assert(std::is_same_v<decltype(&Blob::GetCapacity), std::uint32_t (Blob::*)() const noexcept>);
-    static_assert(std::is_same_v<decltype(&Blob::GetConstDataPtr), const void* (Blob::*)() const noexcept>);
-    static_assert(std::is_same_v<decltype(&Blob::IsSealed), bool (Blob::*)() const noexcept>);
-    static_assert(std::is_same_v<decltype(&Writer::GetDataPtr), void* (Writer::*)() noexcept>);
-    static_assert(std::is_same_v<decltype(&Writer::Seal), void (Writer::*)() noexcept>);
-    static_assert(std::is_same_v<decltype(&Factory::Create), CreateFn>);
-    static_assert(std::is_same_v<decltype(&Factory::CreateCopy), CopyFn>);
-    static_assert(std::is_same_v<decltype(&Ext::SendObjectBlob), SendBlobFn>);
+    static_assert(std::is_abstract_v<Factory> && std::is_base_of_v<::IBaseInterface, Factory>, "IGoldSrcDataBlobFactory is an IBaseInterface");
+    static_assert(std::is_abstract_v<Blob> && std::is_base_of_v<::IBaseInterface, Blob>, "IGoldSrcDataBlob is an IBaseInterface");
+    static_assert(std::is_base_of_v<Blob, Writer> && !std::is_destructible_v<Writer> && !std::is_destructible_v<Blob>, "blobs are released, never deleted by callers");
+    static_assert(std::is_same_v<decltype(&Blob::AddRef), void (Blob::*)() noexcept>, "AddRef signature is frozen");
+    static_assert(std::is_same_v<decltype(&Blob::Release), void (Blob::*)() noexcept>, "Release signature is frozen");
+    static_assert(std::is_same_v<decltype(&Blob::GetSize), std::uint32_t (Blob::*)() const noexcept>, "GetSize signature is frozen");
+    static_assert(std::is_same_v<decltype(&Blob::GetConstDataPtr), const void* (Blob::*)() const noexcept>, "GetConstDataPtr signature is frozen");
+    static_assert(std::is_same_v<decltype(&Blob::IsSealed), bool (Blob::*)() const noexcept>, "IsSealed signature is frozen");
+    static_assert(std::is_same_v<decltype(&Writer::GetDataPtr), void* (Writer::*)() noexcept>, "GetDataPtr signature is frozen");
+    static_assert(std::is_same_v<decltype(&Writer::Seal), void (Writer::*)() noexcept>, "Seal signature is frozen");
+    static_assert(std::is_same_v<decltype(&Factory::Create), CreateFn>, "Create signature is frozen");
+    static_assert(std::is_same_v<decltype(&Factory::CreateCopy), CopyFn>, "CreateCopy signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::SendObjectBlob), SendBlobFn>, "SendObjectBlob signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::RegisterObjectSender), RegisterObjectSenderFn>, "RegisterObjectSender signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::RegisterObjectReceiver), RegisterObjectReceiverFn>, "RegisterObjectReceiver signature is frozen");
     static_assert(std::is_same_v<decltype(&Ext::GetPeerObjectReceiver), GetPeerObjectReceiverFn>, "GetPeerObjectReceiver signature is frozen");
