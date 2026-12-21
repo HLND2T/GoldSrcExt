@@ -20,7 +20,6 @@ public:
     virtual void Release() noexcept = 0;
 
     virtual std::uint32_t GetSize() const noexcept         = 0;
-    virtual std::uint32_t GetCapacity() const noexcept     = 0;
     virtual bool          IsSealed() const noexcept        = 0;
     virtual const void*   GetConstDataPtr() const noexcept = 0;
 
