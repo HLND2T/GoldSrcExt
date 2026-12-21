@@ -8,8 +8,8 @@ namespace goldsrcext
 {
 
 // Query the local side's service through the engine factory. Either service may be absent.
-inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_004";
-inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_004";
+inline constexpr const char* kGoldSrcClientProtobufExtInterfaceName = "GoldSrcClientExt_Protobuf_005";
+inline constexpr const char* kGoldSrcServerProtobufExtInterfaceName = "GoldSrcServerExt_Protobuf_005";
 
 using ProtobufHandle = std::uint64_t;
 
@@ -56,6 +56,51 @@ using ProtobufReceiveFn = void (*)(
     std::uint32_t       sequence,
     const std::uint8_t* payload,
     std::uint32_t       bytes);
+
+// The phases in which a Lane 1 object may start. An accepted transfer can span the
+// transition to active play. A map change ends all transfers and references.
+enum ProtobufObjectPhaseFlags : std::uint32_t
+{
+    kProtobufObjectPhaseSignon = 1u << 0,
+    kProtobufObjectPhaseActive = 1u << 1,
+    kProtobufObjectPhaseAll = kProtobufObjectPhaseSignon | kProtobufObjectPhaseActive,
+};
+
+inline constexpr std::uint32_t kProtobufMaxObjectBytes = 8u * 1024u * 1024u;
+
+enum class ProtobufObjectSendResult : std::uint32_t
+{
+    Queued,
+    Unsupported,
+    InvalidHandle,
+    InvalidPlayer,
+    InvalidPhase,
+    TooLarge,
+    Backpressure,
+    Failed
+};
+
+enum class ProtobufObjectStatus : std::uint32_t
+{
+    Submitted, // All records handed to the local transport. No remote acknowledgement.
+    Cancelled,
+    TimedOut,
+    Disconnected, // Includes a map change.
+    Failed
+};
+
+enum class ProtobufObjectDelivery : std::uint32_t
+{
+    Immediate,
+    Referenced // Wait for AwaitObject from a separate game message.
+};
+
+// The complete decoded payload is borrowed during receive. Object IDs are scoped to
+// one connection, map and direction. Only receive may unwind through the engine.
+using ProtobufObjectReceiveFn = void (*)(void* userData, std::int32_t player, std::uint32_t objectId,
+                                         const std::uint8_t* payload, std::uint32_t bytes);
+using ProtobufObjectStatusFn = void (*)(void* userData, std::int32_t player, std::uint32_t objectId,
+                                        ProtobufObjectStatus status) noexcept;
 
 // Main thread only. Generated types and their runtimes stay in the modules that own them.
 // Each direction pairs a nonzero ID with a stable, case-sensitive protocol name. Use 1 to
@@ -122,6 +167,55 @@ public:
         ProtobufRecordFlags record,
         const std::uint8_t* payload,
         std::uint32_t       bytes) = 0;
+
+    // HSNW V9. Register independently of the three game records, with the same ID/name
+    // binding. Limits cover the serialized, uncompressed bytes (1..kProtobufMaxObjectBytes).
+    // Unregister also retires pending work and suppresses callbacks to the old registration.
+    virtual ProtobufHandle RegisterObjectSender(
+        std::uint16_t          id,
+        const char*            messageName,
+        std::uint32_t          maxObjectBytes,
+        std::uint32_t          phases = kProtobufObjectPhaseAll,
+        ProtobufObjectStatusFn status = nullptr,
+        void*                  userData = nullptr) noexcept = 0;
+
+    // Both validate and receive are required. All objects are excluded from demos.
+    // Optional status reports a failed, cancelled or expired reception or reference.
+    virtual ProtobufHandle RegisterObjectReceiver(
+        std::uint16_t          id,
+        const char*            messageName,
+        std::uint32_t          maxObjectBytes,
+        std::uint32_t          phases,
+        ProtobufValidateFn     validate,
+        ProtobufObjectReceiveFn receive,
+        void*                  userData,
+        ProtobufObjectDelivery delivery = ProtobufObjectDelivery::Immediate,
+        ProtobufObjectStatusFn status = nullptr) noexcept = 0;
+
+    // Checks the peer's current phase and name. Only writes the optional limit on success.
+    virtual bool GetPeerObjectReceiver(
+        std::int32_t   player,
+        std::uint16_t  id,
+        const char*    messageName,
+        std::uint32_t* maxObjectBytes) const noexcept = 0;
+
+    // Copies a complete message. Only Queued writes the required nonzero object ID.
+    // Backpressure is retryable. A sender status callback reports the local outcome.
+    virtual ProtobufObjectSendResult SendObject(
+        ProtobufHandle      sender,
+        std::int32_t        player,
+        const std::uint8_t* payload,
+        std::uint32_t       bytes,
+        std::uint32_t*      objectId) noexcept = 0;
+
+    // Cancels a pending send owned by this sender. Already submitted data cannot be recalled.
+    virtual bool CancelObject(ProtobufHandle sender, std::int32_t player, std::uint32_t objectId) noexcept = 0;
+
+    // Bind a game reference to a Referenced receiver once. Either lane can arrive first.
+    // True reserves the reference. Delivery takes place on the host thread after both arrive.
+    // False includes stale, duplicate, unsupported and over-budget references.
+    virtual bool AwaitObject(ProtobufHandle receiver, std::int32_t player, std::uint32_t objectId) noexcept = 0;
+
 };
 
 } // namespace goldsrcext

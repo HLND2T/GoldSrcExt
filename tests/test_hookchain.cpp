@@ -1886,8 +1886,20 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufReceiverExcludeFromDemo == 1u << 0, "kProtobufReceiverExcludeFromDemo is bit 0");
 
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_004");
-    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_004");
+    using namespace goldsrcext;
+    static_assert(kProtobufObjectPhaseAll == (kProtobufObjectPhaseSignon | kProtobufObjectPhaseActive));
+    static_assert(sizeof(ProtobufObjectSendResult) == sizeof(std::uint32_t));
+    static_assert(sizeof(ProtobufObjectStatus) == sizeof(std::uint32_t));
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterObjectSender(1, "Msg", 1)));
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterObjectReceiver(1, "Msg", 1, kProtobufObjectPhaseAll, nullptr, nullptr, nullptr)));
+    static_assert(noexcept(std::declval<const IGoldSrcProtobufExt&>().GetPeerObjectReceiver(0, 1, "Msg", nullptr)));
+    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::SendObject),
+                                 ProtobufObjectSendResult (IGoldSrcProtobufExt::*)(ProtobufHandle, std::int32_t, const std::uint8_t*, std::uint32_t, std::uint32_t*) noexcept>);
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().CancelObject(0, 0, 1)));
+    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().AwaitObject(0, 0, 1)));
+
+    CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_005");
+    CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_005");
     return 0;
 }
 
