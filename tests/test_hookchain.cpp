@@ -1886,17 +1886,52 @@ int TestProtobufContracts()
     static_assert(goldsrcext::kProtobufReceiverExcludeFromDemo == 1u << 0, "kProtobufReceiverExcludeFromDemo is bit 0");
 
     CHECK(std::string(goldsrcext::kGoldSrcServerEngineFactoryInterfaceName) == "GoldSrcServerDll_EngineFactory_001");
-    using namespace goldsrcext;
-    static_assert(kProtobufObjectPhaseAll == (kProtobufObjectPhaseSignon | kProtobufObjectPhaseActive));
-    static_assert(sizeof(ProtobufObjectSendResult) == sizeof(std::uint32_t));
-    static_assert(sizeof(ProtobufObjectStatus) == sizeof(std::uint32_t));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterObjectSender(1, "Msg", 1)));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().RegisterObjectReceiver(1, "Msg", 1, kProtobufObjectPhaseAll, nullptr, nullptr, nullptr)));
-    static_assert(noexcept(std::declval<const IGoldSrcProtobufExt&>().GetPeerObjectReceiver(0, 1, "Msg", nullptr)));
-    static_assert(std::is_same_v<decltype(&IGoldSrcProtobufExt::SendObject),
-                                 ProtobufObjectSendResult (IGoldSrcProtobufExt::*)(ProtobufHandle, std::int32_t, const std::uint8_t*, std::uint32_t, std::uint32_t*) noexcept>);
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().CancelObject(0, 0, 1)));
-    static_assert(noexcept(std::declval<IGoldSrcProtobufExt&>().AwaitObject(0, 0, 1)));
+
+    // The Lane 1 object additions of _005: phase bits, 32-bit enums and frozen method signatures.
+    static_assert(goldsrcext::kProtobufObjectPhaseSignon == 1u << 0, "kProtobufObjectPhaseSignon is bit 0");
+    static_assert(goldsrcext::kProtobufObjectPhaseActive == 1u << 1, "kProtobufObjectPhaseActive is bit 1");
+    static_assert(goldsrcext::kProtobufObjectPhaseAll == (goldsrcext::kProtobufObjectPhaseSignon | goldsrcext::kProtobufObjectPhaseActive),
+                  "kProtobufObjectPhaseAll combines every phase");
+    static_assert(sizeof(goldsrcext::ProtobufObjectSendResult) == sizeof(std::uint32_t),
+                  "ProtobufObjectSendResult must be a 32-bit value");
+    static_assert(sizeof(goldsrcext::ProtobufObjectStatus) == sizeof(std::uint32_t),
+                  "ProtobufObjectStatus must be a 32-bit value");
+    static_assert(sizeof(goldsrcext::ProtobufObjectDelivery) == sizeof(std::uint32_t),
+                  "ProtobufObjectDelivery must be a 32-bit value");
+
+    using Ext                    = goldsrcext::IGoldSrcProtobufExt;
+    using Handle                 = goldsrcext::ProtobufHandle;
+    using RegisterObjectSenderFn = Handle (Ext::*)(
+        std::uint16_t,
+        const char*,
+        std::uint32_t,
+        std::uint32_t,
+        goldsrcext::ProtobufObjectStatusFn,
+        void*) noexcept;
+    using RegisterObjectReceiverFn = Handle (Ext::*)(
+        std::uint16_t,
+        const char*,
+        std::uint32_t,
+        std::uint32_t,
+        goldsrcext::ProtobufObjectDelivery,
+        goldsrcext::ProtobufValidateFn,
+        goldsrcext::ProtobufObjectReceiveFn,
+        goldsrcext::ProtobufObjectStatusFn,
+        void*) noexcept;
+    using GetPeerObjectReceiverFn = bool (Ext::*)(std::int32_t, std::uint16_t, const char*, std::uint32_t*) const noexcept;
+    using SendObjectFn            = goldsrcext::ProtobufObjectSendResult (Ext::*)(
+        Handle,
+        std::int32_t,
+        const std::uint8_t*,
+        std::uint32_t,
+        std::uint32_t*) noexcept;
+    using ObjectControlFn = bool (Ext::*)(Handle, std::int32_t, std::uint32_t) noexcept;
+    static_assert(std::is_same_v<decltype(&Ext::RegisterObjectSender), RegisterObjectSenderFn>, "RegisterObjectSender signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::RegisterObjectReceiver), RegisterObjectReceiverFn>, "RegisterObjectReceiver signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::GetPeerObjectReceiver), GetPeerObjectReceiverFn>, "GetPeerObjectReceiver signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::SendObject), SendObjectFn>, "SendObject signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::CancelObject), ObjectControlFn>, "CancelObject signature is frozen");
+    static_assert(std::is_same_v<decltype(&Ext::AwaitObject), ObjectControlFn>, "AwaitObject signature is frozen");
 
     CHECK(std::string(goldsrcext::kGoldSrcClientProtobufExtInterfaceName) == "GoldSrcClientExt_Protobuf_005");
     CHECK(std::string(goldsrcext::kGoldSrcServerProtobufExtInterfaceName) == "GoldSrcServerExt_Protobuf_005");

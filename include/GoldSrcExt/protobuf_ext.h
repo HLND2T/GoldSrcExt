@@ -80,6 +80,9 @@ enum class ProtobufObjectSendResult : std::uint32_t
     Failed
 };
 
+// A sender sees Submitted, Cancelled, TimedOut or Disconnected. A receiver sees Cancelled
+// or TimedOut from the sender, Failed for a rejected or invalid object or reference, and
+// Disconnected. A receiver never sees Submitted, and a sender never sees Failed.
 enum class ProtobufObjectStatus : std::uint32_t
 {
     Submitted, // All records handed to the local transport. No remote acknowledgement.
@@ -97,10 +100,18 @@ enum class ProtobufObjectDelivery : std::uint32_t
 
 // The complete decoded payload is borrowed during receive. Object IDs are scoped to
 // one connection, map and direction. Only receive may unwind through the engine.
-using ProtobufObjectReceiveFn = void (*)(void* userData, std::int32_t player, std::uint32_t objectId,
-                                         const std::uint8_t* payload, std::uint32_t bytes);
-using ProtobufObjectStatusFn = void (*)(void* userData, std::int32_t player, std::uint32_t objectId,
-                                        ProtobufObjectStatus status) noexcept;
+using ProtobufObjectReceiveFn = void (*)(
+    void*               userData,
+    std::int32_t        player,
+    std::uint32_t       objectId,
+    const std::uint8_t* payload,
+    std::uint32_t       bytes);
+
+using ProtobufObjectStatusFn = void (*)(
+    void*                userData,
+    std::int32_t         player,
+    std::uint32_t        objectId,
+    ProtobufObjectStatus status) noexcept;
 
 // Main thread only. Generated types and their runtimes stay in the modules that own them.
 // Each direction pairs a nonzero ID with a stable, case-sensitive protocol name. Use 1 to
@@ -169,28 +180,29 @@ public:
         std::uint32_t       bytes) = 0;
 
     // HSNW V9. Register independently of the three game records, with the same ID/name
-    // binding. Limits cover the serialized, uncompressed bytes (1..kProtobufMaxObjectBytes).
+    // binding. maxObjectBytes covers the serialized, uncompressed bytes (1..kProtobufMaxObjectBytes).
+    // phases combines ProtobufObjectPhaseFlags. status and userData may be null.
     // Unregister also retires pending work and suppresses callbacks to the old registration.
     virtual ProtobufHandle RegisterObjectSender(
         std::uint16_t          id,
         const char*            messageName,
         std::uint32_t          maxObjectBytes,
-        std::uint32_t          phases = kProtobufObjectPhaseAll,
-        ProtobufObjectStatusFn status = nullptr,
-        void*                  userData = nullptr) noexcept = 0;
+        std::uint32_t          phases,
+        ProtobufObjectStatusFn status,
+        void*                  userData) noexcept = 0;
 
     // Both validate and receive are required. All objects are excluded from demos.
     // Optional status reports a failed, cancelled or expired reception or reference.
     virtual ProtobufHandle RegisterObjectReceiver(
-        std::uint16_t          id,
-        const char*            messageName,
-        std::uint32_t          maxObjectBytes,
-        std::uint32_t          phases,
-        ProtobufValidateFn     validate,
+        std::uint16_t           id,
+        const char*             messageName,
+        std::uint32_t           maxObjectBytes,
+        std::uint32_t           phases,
+        ProtobufObjectDelivery  delivery,
+        ProtobufValidateFn      validate,
         ProtobufObjectReceiveFn receive,
-        void*                  userData,
-        ProtobufObjectDelivery delivery = ProtobufObjectDelivery::Immediate,
-        ProtobufObjectStatusFn status = nullptr) noexcept = 0;
+        ProtobufObjectStatusFn  status,
+        void*                   userData) noexcept = 0;
 
     // Checks the peer's current phase and name. Only writes the optional limit on success.
     virtual bool GetPeerObjectReceiver(
@@ -215,7 +227,6 @@ public:
     // True reserves the reference. Delivery takes place on the host thread after both arrive.
     // False includes stale, duplicate, unsupported and over-budget references.
     virtual bool AwaitObject(ProtobufHandle receiver, std::int32_t player, std::uint32_t objectId) noexcept = 0;
-
 };
 
 } // namespace goldsrcext
