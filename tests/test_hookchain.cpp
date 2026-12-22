@@ -2223,7 +2223,12 @@ int TestClientUIContracts()
     using goldsrcext::IGoldSrcOptionsDialog;
     using goldsrcext::IGoldSrcOptionsDialogExt;
     using goldsrcext::IGoldSrcOptionsPage;
+    using goldsrcext::OptionsCheckItemDesc;
+    using goldsrcext::OptionsComboItemDesc;
+    using goldsrcext::OptionsItemHandle;
     using goldsrcext::OptionsPageDesc;
+    using goldsrcext::OptionsSliderItemDesc;
+    using goldsrcext::OptionsTextItemDesc;
 
     static_assert(std::is_base_of_v<::IBaseInterface, IGoldSrcOptionsDialogExt> && std::is_abstract_v<IGoldSrcOptionsDialogExt>,
                   "IGoldSrcOptionsDialogExt must be a pure virtual interface deriving from ::IBaseInterface");
@@ -2233,6 +2238,13 @@ int TestClientUIContracts()
                   "IGoldSrcOptionsPage must be a pure virtual interface deriving from ::IBaseInterface");
     static_assert(std::is_standard_layout_v<OptionsPageDesc> && std::is_trivially_copyable_v<OptionsPageDesc>,
                   "OptionsPageDesc must be plain data");
+    static_assert(std::is_standard_layout_v<goldsrcext::OptionsItemDesc> && std::is_trivially_copyable_v<goldsrcext::OptionsItemDesc> &&
+                      std::is_standard_layout_v<OptionsCheckItemDesc> && std::is_trivially_copyable_v<OptionsCheckItemDesc> &&
+                      std::is_standard_layout_v<OptionsComboItemDesc> && std::is_trivially_copyable_v<OptionsComboItemDesc> &&
+                      std::is_standard_layout_v<OptionsSliderItemDesc> && std::is_trivially_copyable_v<OptionsSliderItemDesc> &&
+                      std::is_standard_layout_v<OptionsTextItemDesc> && std::is_trivially_copyable_v<OptionsTextItemDesc>,
+                  "The options item descriptions must be plain data");
+    static_assert(sizeof(OptionsItemHandle) == sizeof(std::uint64_t), "Options item handles must be 64-bit values");
     static_assert(std::is_same_v<goldsrcext::OptionsPageApplyFn, goldsrcext::OptionsPageApplyResult (*)(void*, IGoldSrcOptionsPage*) noexcept>,
                   "OptionsPageApplyFn must keep its published signature");
     static_assert(std::is_same_v<std::underlying_type_t<goldsrcext::OptionsPageApplyResult>, std::uint32_t> &&
@@ -2241,21 +2253,53 @@ int TestClientUIContracts()
                       static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Restart) == 2,
                   "OptionsPageApplyResult must keep its published values");
 
-    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_002");
+    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_003");
 
     // A dialog that records its pages' titles in order, and one page lent for each.
     class CRecordingPage final : public IGoldSrcOptionsPage
     {
     public:
-        bool AddCheckItem(const char*, const char*, const char*, bool) noexcept override
+        OptionsItemHandle AddCheckItem(const OptionsCheckItemDesc&) noexcept override
         {
-            return true;
+            return ++lastItem;
         }
 
-        bool IsItemChecked(const char*) noexcept override
+        OptionsItemHandle AddComboItem(const OptionsComboItemDesc&) noexcept override
+        {
+            return ++lastItem;
+        }
+
+        OptionsItemHandle AddSliderItem(const OptionsSliderItemDesc&) noexcept override
+        {
+            return ++lastItem;
+        }
+
+        OptionsItemHandle AddTextItem(const OptionsTextItemDesc&) noexcept override
+        {
+            return ++lastItem;
+        }
+
+        bool IsItemChecked(OptionsItemHandle) noexcept override
         {
             return false;
         }
+
+        bool GetItemSelection(OptionsItemHandle, std::uint32_t*) noexcept override
+        {
+            return false;
+        }
+
+        bool GetItemValue(OptionsItemHandle, float*) noexcept override
+        {
+            return false;
+        }
+
+        bool GetItemText(OptionsItemHandle, char*, std::uint32_t) noexcept override
+        {
+            return false;
+        }
+
+        OptionsItemHandle lastItem = goldsrcext::kInvalidOptionsItemHandle;
     };
 
     class CRecordingDialog final : public IGoldSrcOptionsDialog
