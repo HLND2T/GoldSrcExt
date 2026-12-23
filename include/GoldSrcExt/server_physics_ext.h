@@ -102,8 +102,15 @@ public:
     // Engine queries & physics helpers
     // -------------------------------------------------------------------------
 
-    virtual int         GetBuildNumber() const noexcept                  = 0;
-    virtual double      GetHostFrametime() const noexcept                = 0;
+    virtual int GetBuildNumber() const noexcept = 0;
+
+    // Seconds simulated by the current server physics step, the same value RegisterPhysicsHook callbacks receive.
+    // This is what host_frametime means to server code on original GoldSrc. A host that renders faster than it
+    // simulates returns the simulation step, not the duration of a rendered frame.
+    // Use it only while the server runs a frame or its activation steps. It may be 0, for example outside of them or
+    // on the frame that resumes a paused server, so check it before dividing.
+    virtual double GetHostFrametime() const noexcept = 0;
+
     virtual int         GetMaxPrecachedModels() const noexcept           = 0;
     virtual model_s*    GetPrecachedModelByIndex(int index) const noexcept = 0;
     virtual movevars_s* GetServerMoveVars() noexcept                     = 0;
