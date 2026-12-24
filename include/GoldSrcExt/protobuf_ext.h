@@ -121,8 +121,8 @@ using ProtobufObjectStatusFn = void (*)(
 // name and ID. Receivers are advertised to the peer. Senders stay local. In-flight commands and
 // demos carry only the ID. Never reassign it, even after unregistering.
 // The engine reserves client-to-server IDs 1 (Move) and 2 (cvar response), and server-to-client
-// ID 1 (cvar query). A listen server registers each side independently. Each side can register
-// one sender and one receiver per ID.
+// IDs 1 (cvar query) and 2 (resource list). A listen server registers each side independently.
+// Each side can register one sender and one receiver per ID.
 // Virtual slots and signatures under these version strings are frozen.
 class IGoldSrcProtobufExt : public ::IBaseInterface
 {
