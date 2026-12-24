@@ -46,7 +46,8 @@ public:
     // The client skips the download of that file once its receiver has accepted the object, and downloads it otherwise.
     //
     // Valid only inside a SendResourcesFn, for its player and an object queued to that player that has not started, as
-    // none queued from the callbacks has. Returns false otherwise, for an unknown resource and for one that already has an object.
+    // none queued from the callbacks has. Returns false otherwise, for an unknown resource, for one that already has an
+    // object and for one the server checks for consistency, which the client answers from its file.
     // If the resource list cannot follow as an object, for example because the callbacks filled the object queue, the
     // engine cancels the declared objects and the client downloads the files.
     virtual bool SetResourceObject(
