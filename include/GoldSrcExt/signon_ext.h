@@ -45,8 +45,8 @@ public:
     // Declares that the object objectId holds the content of the generic resource resourceName, a path as precached.
     // The client skips the download of that file once its receiver has accepted the object, and downloads it otherwise.
     //
-    // Valid only inside a SendResourcesFn, for its player and an object queued to that player during the same round of
-    // callbacks. Returns false otherwise, for an unknown resource and for one that already has an object.
+    // Valid only inside a SendResourcesFn, for its player and an object queued to that player that has not started, as
+    // none queued from the callbacks has. Returns false otherwise, for an unknown resource and for one that already has an object.
     // If the resource list cannot follow as an object, for example because the callbacks filled the object queue, the
     // engine cancels the declared objects and the client downloads the files.
     virtual bool SetResourceObject(
