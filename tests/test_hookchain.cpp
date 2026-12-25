@@ -2097,7 +2097,7 @@ int TestClientUIContracts()
                   "IGoldSrcClientNativeHud must be a pure virtual interface");
     static_assert(sizeof(goldsrcext::NativeHudSuppressionHandle) == sizeof(std::uint64_t),
                   "NativeHudSuppressionHandle must be a 64-bit value");
-    static_assert(goldsrcext::kNativeHudAll == (1u << 8) - 1,
+    static_assert(goldsrcext::kNativeHudAll == (1u << 9) - 1,
                   "kNativeHudAll must name every native HUD element and nothing else");
 
     CHECK(std::string(goldsrcext::kGoldSrcNativeHudExtInterfaceName) == "GoldSrcClientExt_NativeHud_001");
