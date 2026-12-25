@@ -18,10 +18,10 @@ using NativeHudSuppressionHandle = std::uint64_t;
 
 inline constexpr NativeHudSuppressionHandle kInvalidNativeHudSuppressionHandle = 0;
 
-// Elements of the client DLL's own HUD, as Half-Life's client DLL draws them (CHudBase elements of CHud::Redraw) and
-// the engine's crosshair. Combine with bitwise or. A client DLL without an element (Sven Co-op has no death notices)
-// does not report it as supported. The client DLL's VGUI panels (the scoreboard, the spectator bar, the voice labels)
-// are not HUD elements.
+// Elements of the client DLL's own HUD, as Half-Life's client DLL draws them (CHudBase elements of CHud::Redraw), the
+// engine's crosshair and the client DLL's scoreboard. Combine with bitwise or. A client DLL without an element (Sven
+// Co-op has no death notices) does not report it as supported. The client DLL's other VGUI panels (the spectator bar,
+// the voice labels) are not HUD elements.
 enum NativeHudElementFlags : std::uint32_t
 {
     // The health value (CHudHealth), without the damage tiles and the pain direction.
@@ -50,8 +50,12 @@ enum NativeHudElementFlags : std::uint32_t
     // The death notices (CHudDeathNotice).
     kNativeHudDeathNotice = 1u << 7,
 
+    // The scoreboard, a VGUI panel (Counter-Strike's a VGUI2 one). Suppressed, it does not open, whatever asks for it:
+    // the score key, the intermission or a menu. One that is open already stays until the client DLL closes it.
+    kNativeHudScoreBoard = 1u << 8,
+
     kNativeHudAll = kNativeHudHealth | kNativeHudDamage | kNativeHudBattery | kNativeHudAmmo | kNativeHudWeaponSelect |
-                    kNativeHudFlashlight | kNativeHudCrosshair | kNativeHudDeathNotice,
+                    kNativeHudFlashlight | kNativeHudCrosshair | kNativeHudDeathNotice | kNativeHudScoreBoard,
 };
 
 // Client-side service through which plugins that draw HUD elements of their own keep the client DLL from drawing the
