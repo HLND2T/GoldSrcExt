@@ -20,7 +20,7 @@ inline constexpr NativeHudSuppressionHandle kInvalidNativeHudSuppressionHandle =
 
 // Elements of the client DLL's own HUD, as Half-Life's client DLL draws them (CHudBase elements of CHud::Redraw), the
 // engine's crosshair and the client DLL's scoreboard. Combine with bitwise or. A client DLL without an element (Sven
-// Co-op has no death notices) does not report it as supported. The client DLL's other VGUI panels (the spectator bar,
+// Co-op has no death notices, only Counter-Strike has a round timer) does not report it as supported. The client DLL's other VGUI panels (the spectator bar,
 // the voice labels) are not HUD elements.
 enum NativeHudElementFlags : std::uint32_t
 {
@@ -54,8 +54,12 @@ enum NativeHudElementFlags : std::uint32_t
     // the score key, the intermission or a menu. One that is open already stays until the client DLL closes it.
     kNativeHudScoreBoard = 1u << 8,
 
+    // The time left in Counter-Strike's round (CHudRoundTimer), without the spectator bar's.
+    kNativeHudRoundTimer = 1u << 9,
+
     kNativeHudAll = kNativeHudHealth | kNativeHudDamage | kNativeHudBattery | kNativeHudAmmo | kNativeHudWeaponSelect |
-                    kNativeHudFlashlight | kNativeHudCrosshair | kNativeHudDeathNotice | kNativeHudScoreBoard,
+                    kNativeHudFlashlight | kNativeHudCrosshair | kNativeHudDeathNotice | kNativeHudScoreBoard |
+                    kNativeHudRoundTimer,
 };
 
 // Client-side service through which plugins that draw HUD elements of their own keep the client DLL from drawing the
