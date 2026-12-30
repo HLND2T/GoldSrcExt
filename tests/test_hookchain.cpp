@@ -2247,13 +2247,15 @@ int TestClientUIContracts()
     static_assert(sizeof(OptionsItemHandle) == sizeof(std::uint64_t), "Options item handles must be 64-bit values");
     static_assert(std::is_same_v<goldsrcext::OptionsPageApplyFn, goldsrcext::OptionsPageApplyResult (*)(void*, IGoldSrcOptionsPage*) noexcept>,
                   "OptionsPageApplyFn must keep its published signature");
+    static_assert(std::is_same_v<goldsrcext::OptionsPageNeedsRestartFn, bool (*)(void*, IGoldSrcOptionsPage*) noexcept>,
+                  "OptionsPageNeedsRestartFn must keep its published signature");
     static_assert(std::is_same_v<std::underlying_type_t<goldsrcext::OptionsPageApplyResult>, std::uint32_t> &&
                       static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Failed) == 0 &&
                       static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Applied) == 1 &&
                       static_cast<std::uint32_t>(goldsrcext::OptionsPageApplyResult::Restart) == 2,
                   "OptionsPageApplyResult must keep its published values");
 
-    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_003");
+    CHECK(std::string(goldsrcext::kGoldSrcOptionsDialogExtInterfaceName) == "GoldSrcClientExt_OptionsDialog_004");
 
     // A dialog that records its pages' titles in order, and one page lent for each.
     class CRecordingPage final : public IGoldSrcOptionsPage

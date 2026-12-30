@@ -9,7 +9,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcOptionsDialogExtInterfaceName = "GoldSrcClientExt_OptionsDialog_003";
+inline constexpr const char* kGoldSrcOptionsDialogExtInterfaceName = "GoldSrcClientExt_OptionsDialog_004";
 
 // Opaque handle identifying an item of an IGoldSrcOptionsPage, for that page only and as long as it. Zero represents
 // none.
@@ -101,7 +101,7 @@ struct OptionsTextItemDesc
 };
 
 // A page a plugin adds to GameUI's options dialog (COptionsDialog), implemented by GameUI and lent to the plugin: while
-// IGoldSrcOptionsDialog::AddPage's hook runs, and to the page's apply callback while it runs.
+// IGoldSrcOptionsDialog::AddPage's hook runs, and to the page's callbacks while they run.
 //
 // The page holds a list of items below the controls of the page's layout, in the order they were added.
 //
@@ -150,13 +150,19 @@ enum class OptionsPageApplyResult : std::uint32_t
     // They were taken.
     Applied,
     // They were taken, and the engine restarts to load them, as for GameUI's video page: GameUI sends `_restart` once
-    // the dialog's pages have applied, once for all of them.
+    // the dialog's pages have applied, once for all of them. The player is asked before only when the page's
+    // needsRestart callback said so.
     Restart,
 };
 
 // Called when the options dialog applies its pages (OK or Apply) and this page's items changed since the page was added
 // or last applied.
 using OptionsPageApplyFn = OptionsPageApplyResult (*)(void* userData, IGoldSrcOptionsPage* page) noexcept;
+
+// Whether applying what the page's items show now restarts the engine. Called before the options dialog applies its pages
+// and only while this page's items changed as for OptionsPageApplyFn; it changes nothing. When it returns true, GameUI
+// asks the player first, once for all the pages, and applies none of them when the player declines.
+using OptionsPageNeedsRestartFn = bool (*)(void* userData, IGoldSrcOptionsPage* page) noexcept;
 
 // A page of a plugin. Strings are borrowed for the duration of IGoldSrcOptionsDialog::AddPage.
 struct OptionsPageDesc
@@ -169,9 +175,14 @@ struct OptionsPageDesc
     // whole page.
     const char* layout = nullptr;
 
-    // Not null. `userData` goes back to it.
+    // Not null.
     OptionsPageApplyFn apply = nullptr;
-    void*              userData = nullptr;
+
+    // Null for a page that never restarts the engine.
+    OptionsPageNeedsRestartFn needsRestart = nullptr;
+
+    // Goes back to the callbacks.
+    void* userData = nullptr;
 };
 
 // GameUI's options dialog, implemented by GameUI and lent to the hooks of IGoldSrcOptionsDialogExt while they run.
