@@ -21,7 +21,7 @@ namespace goldsrcext
 {
 
 // Interface name passed to the engine's CreateInterface factory.
-inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_006";
+inline constexpr const char* kGoldSrcClientDllExtInterfaceName = "GoldSrcClientExt_ClientDll_007";
 
 // Client-side whole-function hooks around the engine's calls into the exports of the client DLL (client.dll /
 // client.so).
@@ -234,6 +234,11 @@ public:
     // The number of weapon_data_t in the arrays HUD_TxferPredictionData gets: 64 (MAX_WEAPONS of the engine's
     // protocol), 256 when the engine runs a game of Sven Co-op's protocol (SvEngine).
     virtual std::int32_t GetWeaponDataCount() noexcept = 0;
+
+    // The cheat permission the server granted this client: 0 when none or not connected. Not the client's own
+    // sv_cheats cvar, which a client may set itself. Nonzero is 1, or the level 1-255 the server sent when the engine
+    // runs a game of Sven Co-op's protocol (SvEngine).
+    virtual std::int32_t GetCheatsLevel() noexcept = 0;
 };
 
 } // namespace goldsrcext

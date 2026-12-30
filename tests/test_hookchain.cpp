@@ -2078,7 +2078,7 @@ int TestClientUIContracts()
                   "RenderSessionEvent must be a 32-bit value");
 
     CHECK(std::string(goldsrcext::kGoldSrcRenderSessionExtInterfaceName) == "GoldSrcClientExt_RenderSession_002");
-    CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_006");
+    CHECK(std::string(goldsrcext::kGoldSrcClientDllExtInterfaceName) == "GoldSrcClientExt_ClientDll_007");
     CHECK(std::string(goldsrcext::kGoldSrcUserMessageExtInterfaceName) == "GoldSrcClientExt_UserMessage_003");
     static_assert(std::is_same_v<goldsrcext::UserMessageInfoFn, void (*)(void*, const char*, std::int32_t, std::int32_t) noexcept>,
                   "UserMessageInfoFn must take the user data, the name, the number and the size");
