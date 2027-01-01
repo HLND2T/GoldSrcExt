@@ -63,9 +63,13 @@ enum NativeHudElementFlags : std::uint32_t
     // Counter-Strike's buy zone status icon ("buyzone" of CHudStatusIcons), leaving the other status icons drawing.
     kNativeHudBuyZone = 1u << 11,
 
+    // The elements only Counter-Strike has: another game's client DLL leaves them out of its supported ones. It grows with
+    // the elements added to it.
+    kNativeHudCounterStrikeOnly = kNativeHudRoundTimer | kNativeHudMoney | kNativeHudBuyZone,
+
     kNativeHudAll = kNativeHudHealth | kNativeHudDamage | kNativeHudBattery | kNativeHudAmmo | kNativeHudWeaponSelect |
                     kNativeHudFlashlight | kNativeHudCrosshair | kNativeHudDeathNotice | kNativeHudScoreBoard |
-                    kNativeHudRoundTimer | kNativeHudMoney | kNativeHudBuyZone,
+                    kNativeHudCounterStrikeOnly,
 };
 
 // Client-side service through which plugins that draw HUD elements of their own keep the client DLL from drawing the
